@@ -38,11 +38,28 @@ export default function LoginPage() {
       if (error) { setError(friendlyError(error.message)); setLoading(false); return }
     } else {
       if (!name.trim()) { setError('Ingresa tu nombre'); setLoading(false); return }
-      const { error } = await supabase.auth.signUp({
-        email, password,
+      // No se permiten dos cuentas con el mismo nombre y apellido: se duplicarían en los pedidos y cumpleaños
+      const check = await fetch('/api/auth/check-name', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      }).then(r => r.json()).catch(() => null)
+      if (!check || check.error) { setError(check?.error ?? 'No hay conexión. Revisa tu internet.'); setLoading(false); return }
+      if (!check.available) {
+        setError('Ya hay una cuenta con ese nombre y apellido. Si eres tú, entra con tu correo; si es otra persona, agrega algo que las distinga (por ejemplo, el segundo apellido).')
+        setLoading(false)
+        return
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(), password,
         options: { data: { display_name: name.trim() } },
       })
       if (error) { setError(friendlyError(error.message)); setLoading(false); return }
+      // Con la confirmación de correo activada, Supabase no da error si el correo ya existe: devuelve un usuario sin identidades
+      if (data.user && data.user.identities?.length === 0) {
+        setError('Ese correo ya tiene una cuenta. Prueba entrando.')
+        setLoading(false)
+        return
+      }
     }
 
     router.push('/inicio')
