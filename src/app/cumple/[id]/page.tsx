@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getStaff } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { computeSummary, isExcluded, orderText, sodaShares, type EventOrderRow, type EventRow, type Line } from '@/lib/cumple'
+import { computeSummary, isExcluded, orderText, round2, sodaShares, type EventOrderRow, type EventRow, type Line } from '@/lib/cumple'
 import { parseAccount } from '@/lib/payment'
 import { ensureEveryoneInEvent, loadSodas } from '@/lib/cumple-server'
 import SodaEditor from '../SodaEditor'
@@ -141,19 +141,25 @@ export default async function EventPage({ params, searchParams }: {
   // Quiénes pueden tomar gaseosa: todos los que siguen en el evento, hayan pedido comida o no
   const sodaPeople = summary.lines.map(l => ({ id: l.id, name: l.name }))
 
+  // Lo que se muestra debe sumar el total: el total se redondea una sola vez al final (como el Excel) y las líneas
+  // sueltas se redondean cada una, así que la parte del cumpleañero se muestra como lo que falta para llegar al total.
+  const shownFood = me ? round2(me.subtotal - withIva(me.soda)) : 0
+  const shownSoda = me ? round2(withIva(me.soda)) : 0
+  const shownShare = me ? round2(me.total - shownFood - shownSoda) : 0
+
   const owesCard = me ? (
     <Card title="Lo que debes">
       {me.is_birthday ? (
         <p className="font-semibold">🎉 Eres el cumpleañero: no pagas nada.</p>
       ) : (
         <div className="space-y-2 text-sm">
-          <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Tu pedido (con IVA)</span><span>{money(me.subtotal - withIva(me.soda))}</span></div>
+          <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Tu pedido (con IVA)</span><span>{money(shownFood)}</span></div>
           {me.soda > 0 && (
-            <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Gaseosa compartida</span><span>{money(withIva(me.soda))}</span></div>
+            <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Gaseosa compartida</span><span>{money(shownSoda)}</span></div>
           )}
           <div className="flex justify-between">
             <span style={{ color: 'var(--muted)' }}>Parte del cumpleañero{birthdayNames.length ? ` (${birthdayNames.join(', ')})` : ''}</span>
-            <span>{money(me.guestShare)}</span>
+            <span>{money(shownShare)}</span>
           </div>
           <div className="flex justify-between items-center font-black text-lg border-t pt-2" style={{ borderColor: 'var(--border)' }}>
             <span>Total a pagar</span>
@@ -362,7 +368,7 @@ export default async function EventPage({ params, searchParams }: {
                     <div className="min-w-0">
                       <p className="font-bold leading-tight flex flex-wrap items-center gap-1.5">{l.name} <Chips l={l} /></p>
                       <p className="text-sm" style={{ color: 'var(--muted)' }}>{orderText(l)}</p>
-                      {(l.attending || l.guestShare > 0) && <p className="text-xs" style={{ color: 'var(--muted)' }}>Pedido {money(l.subtotal)}{l.soda > 0 ? ` (incluye gaseosa ${money(withIva(l.soda))})` : ''}{l.guestShare > 0 ? ` + ${money(l.guestShare)} del cumpleañero` : ''}</p>}
+                      {(l.attending || l.guestShare > 0) && <p className="text-xs" style={{ color: 'var(--muted)' }}>Pedido {money(l.subtotal)}{l.soda > 0 ? ` (incluye gaseosa ${money(withIva(l.soda))})` : ''}{l.guestShare > 0 ? ` + ${money(round2(l.total - round2(l.subtotal)))} del cumpleañero` : ''}</p>}
                     </div>
                     <div className="text-right shrink-0">
                       {l.is_birthday

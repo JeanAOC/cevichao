@@ -40,6 +40,22 @@ export default function AccountForm({ initial, endpoint = '/api/pagos/payment-in
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  // Si la cuenta cambia desde afuera (por ejemplo, al elegir a otra persona como pagadora), el formulario se pone al día.
+  // Sin esto se quedaba con la cuenta de la persona anterior y, al guardar, se la pasaba a la nueva.
+  const incoming = JSON.stringify(initial)
+  const [seen, setSeen] = useState(incoming)
+  if (seen !== incoming) {
+    setSeen(incoming)
+    const next = initial ?? emptyAccount()
+    const known = (EC_BANKS as readonly string[]).includes(next.bank)
+    setBankSelect(known ? next.bank : next.bank ? OTHER_BANK : '')
+    setBankOther(known ? '' : next.bank)
+    setAccountType(next.accountType)
+    setHolder(next.holder)
+    setAccountNumber(next.accountNumber)
+    setIdNumber(next.idNumber)
+  }
+
   async function remove() {
     setSaving(true)
     setMessage(null)
