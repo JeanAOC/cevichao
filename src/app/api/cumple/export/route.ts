@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs'
-import { requireOrganizer } from '@/lib/auth'
+import { getStaff } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { computeSummary, orderText, sodaShares, type EventOrderRow, type EventRow } from '@/lib/cumple'
 import { loadSodas } from '@/lib/cumple-server'
@@ -18,8 +18,8 @@ const HEADER: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { arg
 
 /** Genera el Excel del evento con las mismas columnas que la hoja de cálculo manual. */
 export async function GET(req: Request) {
-  const auth = await requireOrganizer()
-  if ('error' in auth) return auth.error
+  // Cualquiera con sesión puede descargarlo: es lo mismo que ya ve en el evento
+  if (!(await getStaff())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const eventId = new URL(req.url).searchParams.get('eventId') ?? ''
   if (!UUID.test(eventId)) return NextResponse.json({ error: 'Evento inválido' }, { status: 400 })

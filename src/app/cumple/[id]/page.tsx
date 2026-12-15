@@ -222,13 +222,11 @@ export default async function EventPage({ params, searchParams }: {
           </div>
           <div className="flex flex-col items-end gap-2 shrink-0">
             <span className={`chip ${closed ? 'chip-neutral' : 'chip-ok'}`}>{closed ? 'Cerrado' : 'Abierto'}</span>
-            {organizer && (
-              <a href={`/api/cumple/export?eventId=${event.id}`}
-                className="text-sm px-3 min-h-11 inline-flex items-center rounded-lg font-bold border"
-                style={{ borderColor: 'var(--success)', color: 'var(--success)' }}>
-                ⬇ Excel
-              </a>
-            )}
+            <a href={`/api/cumple/export?eventId=${event.id}`}
+              className="text-sm px-3 min-h-11 inline-flex items-center rounded-lg font-bold border"
+              style={{ borderColor: 'var(--success)', color: 'var(--success)' }}>
+              ⬇ Excel
+            </a>
           </div>
         </div>
       </div>
