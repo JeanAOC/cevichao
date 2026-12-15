@@ -1,6 +1,7 @@
 import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { pickDate, todayDate } from '@/lib/date'
+import { deleteClaims } from '@/lib/claims'
 import { CHOCHO_KEYS } from '@/lib/chocho'
 import { sanitizeAccount } from '@/lib/payment'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
@@ -52,13 +53,16 @@ export async function POST(req: Request) {
       const { error } = await admin.from('chocho_orders')
         .update({ paid, paid_at: paid ? new Date().toISOString() : null }).eq('id', body.orderId)
       if (error) return dbError(error)
+      if (paid) await deleteClaims([`h:${body.orderId}`]) // ya pagado: el comprobante (si había) se borra
       return ok
     }
 
     case 'markAllPaid': {
-      const { error } = await admin.from('chocho_orders')
+      const { data: done, error } = await admin.from('chocho_orders')
         .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', pickDate(body.date, today)).eq('paid', false)
+        .select('id')
       if (error) return dbError(error)
+      await deleteClaims((done ?? []).map(o => `h:${o.id}`))
       return ok
     }
 
@@ -66,6 +70,7 @@ export async function POST(req: Request) {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
       const { error } = await admin.from('chocho_orders').delete().eq('id', body.orderId)
       if (error) return dbError(error)
+      await deleteClaims([`h:${body.orderId}`])
       return ok
     }
 

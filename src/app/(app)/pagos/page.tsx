@@ -4,6 +4,8 @@ import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
+import { loadClaims, signedProofUrls } from '@/lib/claims'
+import ReviewControls from '@/app/morosos/ReviewControls'
 import ActionButton from '@/components/ActionButton'
 import type { Order } from '@/types'
 import LockButton from '@/app/admin/LockButton'
@@ -61,6 +63,13 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
     admin.from('orders').select('order_date').lt('order_date', today).eq('paid', false).neq('protein', 'no_por_hoy')
       .order('order_date', { ascending: false }).limit(500),
   ])
+
+  // Avisos «Ya pagué» por revisar: se revisan en Morosos (ahí se avisa que la foto se borra al aprobar)
+  const pendingClaims = new Map((await loadClaims()).filter(c => c.status === 'pending').map(c => [c.debt_id, c]))
+
+  const proofUrls = staff.isAdmin
+    ? await signedProofUrls([...pendingClaims.values()].map(c => c.proof_path).filter((p): p is string => !!p))
+    : new Map<string, string>()
 
   const counts = new Map<string, number>()
   for (const r of oldUnpaid ?? []) counts.set(r.order_date, (counts.get(r.order_date) ?? 0) + 1)
@@ -152,7 +161,10 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
 
           <Card title={`${isToday ? 'Pedidos de hoy' : 'Pedidos del día'} (${real.length})`}
             hint={pendientes.length > 0 ? `${pendientes.length} sin pagar` : real.length > 0 ? 'Todos pagaron 🎉' : undefined}
-            action={pendientes.length > 0 ? <MarkAllButton pending={pendientes.length} date={date} /> : undefined}>
+            action={pendientes.length > 0
+              ? <MarkAllButton pending={pendientes.length} date={date}
+                  withProof={pendientes.filter(o => pendingClaims.get(`c:${o.id}`)?.proof_path).length} />
+              : undefined}>
             {real.length === 0 ? (
               <p className="text-center py-6" style={{ color: 'var(--muted)' }}>{isToday ? 'Nadie ha pedido todavía' : 'Ese día no hubo pedidos'}</p>
             ) : (
@@ -175,7 +187,11 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
                       <div className="flex items-center gap-2 shrink-0">
                         {isPayer
                           ? <span className="chip chip-info">Pagó en el local</span>
-                          : <MarkPaidButton orderId={o.id} paid={o.paid} />}
+                          : staff.isAdmin && pendingClaims.has(`c:${o.id}`) && !o.paid
+                            ? <ReviewControls compact debtId={`c:${o.id}`} who={name}
+                                method={pendingClaims.get(`c:${o.id}`)!.method}
+                                proofUrl={proofUrls.get(pendingClaims.get(`c:${o.id}`)!.proof_path ?? '') ?? null} />
+                            : <MarkPaidButton orderId={o.id} paid={o.paid} />}
                         <ActionButton endpoint="/api/admin/delete-order" body={{ orderId: o.id }} variant="danger" confirmText="Sí, borrar">
                           🗑
                         </ActionButton>

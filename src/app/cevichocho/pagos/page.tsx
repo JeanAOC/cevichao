@@ -3,6 +3,8 @@ import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
+import { loadClaims, signedProofUrls } from '@/lib/claims'
+import ReviewControls from '@/app/morosos/ReviewControls'
 import { CHOCHO_KEYS, chochoLabel, itemsOfOrder, type ChochoOrder } from '@/lib/chocho'
 import { loadChochoMenu, loadChochoSettings } from '@/lib/chocho-server'
 import { parseAccount } from '@/lib/payment'
@@ -55,6 +57,13 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
       .order('order_date', { ascending: false }).limit(500),
   ])
   const orders = (data ?? []) as unknown as ChochoOrder[]
+
+  // Avisos «Ya pagué» por revisar: se revisan en Morosos (ahí se avisa que la foto se borra al aprobar)
+  const pendingClaims = new Map((await loadClaims()).filter(c => c.status === 'pending').map(c => [c.debt_id, c]))
+
+  const proofUrls = staff.isAdmin
+    ? await signedProofUrls([...pendingClaims.values()].map(c => c.proof_path).filter((p): p is string => !!p))
+    : new Map<string, string>()
 
   const counts = new Map<string, number>()
   for (const r of oldUnpaid ?? []) counts.set(r.order_date, (counts.get(r.order_date) ?? 0) + 1)
@@ -120,7 +129,11 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
           <Card title={`${isToday ? 'Pedidos de hoy' : 'Pedidos del día'} (${orders.length})`}
             hint={pendientes.length > 0 ? `${pendientes.length} sin pagar` : orders.length > 0 ? 'Todos pagaron 🎉' : undefined}
             action={pendientes.length > 0
-              ? <ActionButton endpoint={ENDPOINT} body={{ action: 'markAllPaid', date }} variant="success" confirmText="Sí, marcar todos">Marcar todos pagados</ActionButton>
+              ? <ActionButton endpoint={ENDPOINT} body={{ action: 'markAllPaid', date }} variant="success"
+                  confirmText={(() => {
+                    const n = pendientes.filter(o => pendingClaims.get(`h:${o.id}`)?.proof_path).length
+                    return n > 0 ? `Sí, marcar todos (⚠️ ${n} comprobante${n !== 1 ? 's se borran' : ' se borra'})` : 'Sí, marcar todos'
+                  })()}>Marcar todos pagados</ActionButton>
               : undefined}>
             {orders.length === 0 ? (
               <p className="text-center py-6" style={{ color: 'var(--muted)' }}>{isToday ? 'Nadie ha pedido todavía' : 'Ese día no hubo pedidos'}</p>
@@ -147,9 +160,13 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
                       <div className="flex items-center gap-2 shrink-0">
                         {isPayer
                           ? <span className="chip chip-info">Pagó en el local</span>
-                          : <ActionButton endpoint={ENDPOINT} body={{ action: 'setPaid', orderId: o.id, paid: !o.paid }} variant={o.paid ? 'success' : 'ghost'}>
-                              {o.paid ? '✓ Pagado' : 'Marcar pagado'}
-                            </ActionButton>}
+                          : staff.isAdmin && pendingClaims.has(`h:${o.id}`) && !o.paid
+                            ? <ReviewControls compact debtId={`h:${o.id}`} who={name}
+                                method={pendingClaims.get(`h:${o.id}`)!.method}
+                                proofUrl={proofUrls.get(pendingClaims.get(`h:${o.id}`)!.proof_path ?? '') ?? null} />
+                            : <ActionButton endpoint={ENDPOINT} body={{ action: 'setPaid', orderId: o.id, paid: !o.paid }} variant={o.paid ? 'success' : 'ghost'}>
+                                {o.paid ? '✓ Pagado' : 'Marcar pagado'}
+                              </ActionButton>}
                         <ActionButton endpoint={ENDPOINT} body={{ action: 'deleteOrder', orderId: o.id }} variant="danger" confirmText="Sí, borrar">
                           🗑
                         </ActionButton>

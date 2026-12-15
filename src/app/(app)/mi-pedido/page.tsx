@@ -11,6 +11,8 @@ import { todayDate } from '@/lib/date'
 import { parseAccount } from '@/lib/payment'
 import AccountForm from '../pagos/AccountForm'
 import QrForm from '../pagos/QrForm'
+import ClaimButton from '@/app/morosos/ClaimButton'
+import { loadClaims } from '@/lib/claims'
 
 export const revalidate = 0
 
@@ -51,6 +53,9 @@ export default async function MiPedidoPage() {
     payerProfile = data
   }
   const hasPayInfo = !!(s.payment_info || s.payment_qr)
+  const claim = mustPay && myOrder
+    ? (await loadClaims()).find(c => c.debt_id === `c:${myOrder.id}` && c.user_id === user!.id)
+    : undefined
 
   const rawLabel = new Date(today + 'T12:00:00').toLocaleDateString('es-EC', {
     weekday: 'long', day: 'numeric', month: 'long',
@@ -168,6 +173,18 @@ export default async function MiPedidoPage() {
             <img src={s.payment_qr} alt="QR de pago"
               className="mt-3 mx-auto w-56 max-w-full rounded-xl border bg-white" style={{ borderColor: 'var(--border)' }} />
           )}
+        </div>
+      )}
+
+      {/* Aviso de pago: comprobante (transferencia) o efectivo; un admin lo revisa */}
+      {mustPay && !isPayer && (
+        <div className="rounded-2xl p-5 border shadow-card space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <div>
+            <h2 className="font-bold text-xs tracking-wide" style={{ color: 'var(--muted)' }}>¿YA PAGASTE?</h2>
+            <p className="text-sm mt-1">Avisa para que lo confirmen: sube el comprobante de la transferencia o di que pagaste en efectivo.</p>
+          </div>
+          <ClaimButton debtId={`c:${myOrder!.id}`}
+            claim={claim ? { status: claim.status, method: claim.method, note: claim.note } : undefined} />
         </div>
       )}
     </div>

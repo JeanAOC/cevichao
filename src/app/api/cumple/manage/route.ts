@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireOrganizer } from '@/lib/auth'
 import { DECLINED, EXCLUDED, parseAmount } from '@/lib/cumple'
 import { sanitizeAccount } from '@/lib/payment'
+import { deleteClaims } from '@/lib/claims'
 import { ensureEveryoneInEvent, loadSodas, saveSodas, sodaKey } from '@/lib/cumple-server'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
 import { NextResponse } from 'next/server'
@@ -179,6 +180,7 @@ export async function POST(req: Request) {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
       const { error } = await admin.from('event_orders').delete().eq('id', body.orderId)
       if (error) return dbError(error)
+      await deleteClaims([`e:${body.orderId}`])
       return ok
     }
 
@@ -216,15 +218,18 @@ export async function POST(req: Request) {
       const { error } = await admin.from('event_orders')
         .update({ paid, paid_at: paid ? new Date().toISOString() : null }).eq('id', body.orderId)
       if (error) return dbError(error)
+      if (paid) await deleteClaims([`e:${body.orderId}`]) // ya pagado: el comprobante (si había) se borra
       return ok
     }
 
     case 'markAllPaid': {
       if (!isUuid(body.eventId)) return err('Evento inválido')
-      const { error } = await admin.from('event_orders')
+      const { data: done, error } = await admin.from('event_orders')
         .update({ paid: true, paid_at: new Date().toISOString() })
         .eq('event_id', body.eventId).eq('is_birthday', false).eq('paid', false)
+        .select('id')
       if (error) return dbError(error)
+      await deleteClaims((done ?? []).map(o => `e:${o.id}`))
       return ok
     }
 

@@ -49,6 +49,10 @@ pagar (con su cuenta guardada, `acct:<userId>`) y «Quién debe» (por persona; 
 «A quién se le paga»: Cumpleaños = `payer_order_id`; Cevichao/Cevichocho = `settings` `payer_day:<fecha>` / `chocho_payer_day:<fecha>` (se escribe al elegir pagador;
 **días anteriores a este cambio no tienen registro**, salen «No se sabe a quién pagar»). `/pagos` y `/cevichocho/pagos` aceptan `?fecha=YYYY-MM-DD` (`DayPicker`,
 `pickDate` en `src/lib/date.ts`) para cobrar y borrar (🗑, `/api/admin/delete-order` ahora admite cobradores) pedidos de días anteriores.
+**«Ya pagué»** (`ClaimButton`, `/api/pagos/claim`): la persona avisa que pagó (transferencia = foto del comprobante reducida a ~100 KB en el navegador; efectivo = solo el aviso).
+Se guarda en `payment_claims` (migración `2026-12-16-comprobantes.sql`, se corre a mano; crea también el bucket privado `comprobantes`) con `debt_id` = `Debt.id`
+(`c:`/`h:`/`e:` + id del pedido). Solo **admins** revisan (`ReviewControls`, `/api/pagos/review`, con modal de «se borrará el comprobante»); aprobar o rechazar **borra la foto**.
+Cualquier otra ruta que marque pagado o borre un pedido llama `deleteClaims` (`src/lib/claims.ts`), así no quedan fotos huérfanas.
 
 ## Roles y permisos (`src/lib/auth.ts`)
 `getStaff()` devuelve `{ isAdmin, canCollect, canOrganize }`. Los admins son superset.

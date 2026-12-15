@@ -2,6 +2,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getStaff } from '@/lib/auth'
 import { loadDebts, type Debt } from '@/lib/debts'
+import { loadClaims, signedProofUrls } from '@/lib/claims'
+import ClaimButton from './ClaimButton'
+import ReviewInline from './ReviewInline'
 import { getSavedAccount } from '@/lib/saved-account'
 import { parseAccount } from '@/lib/payment'
 import { dayLabel, shortDay, todayDate } from '@/lib/date'
@@ -22,18 +25,21 @@ function Card({ title, hint, children }: { title: React.ReactNode; hint?: string
   )
 }
 
-function DebtLine({ d, today, link }: { d: Debt; today: string; link?: boolean }) {
+function DebtLine({ d, today, link, extra }: { d: Debt; today: string; link?: boolean; extra?: React.ReactNode }) {
   return (
-    <li className="flex items-start gap-3 py-2.5 border-t first:border-t-0" style={{ borderColor: 'var(--border)' }}>
-      <span className="text-xl leading-none mt-0.5" aria-hidden>{MODULE_ICON[d.module]}</span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold leading-snug">{d.detail || 'Pedido'}</p>
-        <p className="text-xs" style={{ color: 'var(--muted)' }}>
-          {d.where} · {d.date === today ? 'hoy' : shortDay(d.date)}
-          {link && <> · <Link href={d.href} className="font-bold underline" style={{ color: 'var(--primary)' }}>Cobrar →</Link></>}
-        </p>
+    <li className="py-2.5 border-t first:border-t-0" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex items-start gap-3">
+        <span className="text-xl leading-none mt-0.5" aria-hidden>{MODULE_ICON[d.module]}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold leading-snug">{d.detail || 'Pedido'}</p>
+          <p className="text-xs" style={{ color: 'var(--muted)' }}>
+            {d.where} · {d.date === today ? 'hoy' : shortDay(d.date)}
+            {link && <> · <Link href={d.href} className="font-bold underline" style={{ color: 'var(--primary)' }}>Cobrar →</Link></>}
+          </p>
+        </div>
+        <span className="font-extrabold font-display shrink-0" style={{ color: 'var(--accent)' }}>{money(d.amount)}</span>
       </div>
-      <span className="font-extrabold font-display shrink-0" style={{ color: 'var(--accent)' }}>{money(d.amount)}</span>
+      {extra && <div className="mt-2 pl-9">{extra}</div>}
     </li>
   )
 }
@@ -43,7 +49,12 @@ export default async function MorososPage() {
   if (!staff) redirect('/login')
 
   const today = todayDate()
-  const debts = await loadDebts()
+  const [debts, claimList] = await Promise.all([loadDebts(), loadClaims()])
+  const claims = new Map(claimList.map(c => [c.debt_id, c]))
+  // Las fotos las ven solo los admins (enlaces temporales)
+  const proofUrls = staff.isAdmin
+    ? await signedProofUrls(claimList.map(c => c.proof_path).filter((p): p is string => !!p))
+    : new Map<string, string>()
   // Todos ven quién debe; solo cobradores/organizadores/admins tienen el enlace «Cobrar →» (las pantallas de cobro son suyas)
   const canAct = staff.canCollect || staff.canOrganize
 
@@ -108,7 +119,15 @@ export default async function MorososPage() {
                   {!first.payToName && (
                     <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>No quedó registrado quién pagó ese día (el registro empieza desde que existe esta pantalla).</p>
                   )}
-                  <ul className="mt-2">{list.map(d => <DebtLine key={d.id} d={d} today={today} />)}</ul>
+                  <ul className="mt-2">
+                    {list.map(d => {
+                      const c = claims.get(d.id)
+                      return (
+                        <DebtLine key={d.id} d={d} today={today}
+                          extra={<ClaimButton debtId={d.id} claim={c && c.user_id === staff.userId ? { status: c.status, method: c.method, note: c.note } : undefined} />} />
+                      )
+                    })}
+                  </ul>
                 </div>
               )
             })}
@@ -139,7 +158,21 @@ export default async function MorososPage() {
                     {payees.length > 0 && (
                       <p className="text-xs" style={{ color: 'var(--muted)' }}>Le debe a: {payees.join(', ')}</p>
                     )}
-                    <ul className="mt-1">{p.items.map(d => <DebtLine key={d.id} d={d} today={today} link={canAct} />)}</ul>
+                    <ul className="mt-1">
+                      {p.items.map(d => {
+                        const c = claims.get(d.id)
+                        const pending = c?.status === 'pending' ? c : null
+                        return (
+                          <DebtLine key={d.id} d={d} today={today} link={canAct}
+                            extra={pending
+                              ? (staff.isAdmin
+                                ? <ReviewInline debtId={d.id} method={pending.method} who={d.name}
+                                    proofUrl={pending.proof_path ? proofUrls.get(pending.proof_path) ?? null : null} />
+                                : <span className="chip chip-info">⏳ Dice que ya pagó: por revisar</span>)
+                              : undefined} />
+                        )
+                      })}
+                    </ul>
                   </li>
                 )
               })}

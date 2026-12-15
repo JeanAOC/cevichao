@@ -10,6 +10,8 @@ import PaymentAccountView from '@/components/PaymentAccountView'
 import { parseAccount } from '@/lib/payment'
 import AccountForm from '@/app/(app)/pagos/AccountForm'
 import QrForm from '@/app/(app)/pagos/QrForm'
+import ClaimButton from '@/app/morosos/ClaimButton'
+import { loadClaims } from '@/lib/claims'
 
 export const revalidate = 0
 
@@ -35,6 +37,9 @@ export default async function ChochoMiPedidoPage() {
   const { data: payerProfile } = mustPay && payerUserId
     ? await admin.from('profiles').select('display_name').eq('id', payerUserId).maybeSingle()
     : { data: null }
+  const claim = mustPay && mine && staff
+    ? (await loadClaims()).find(c => c.debt_id === `h:${mine.id}` && c.user_id === staff.userId)
+    : undefined
   const info = settings[CHOCHO_KEYS.info]
   const qr = settings[CHOCHO_KEYS.qr]
 
@@ -119,6 +124,18 @@ export default async function ChochoMiPedidoPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qr} alt="QR de pago" className="mt-3 mx-auto w-56 max-w-full rounded-xl border bg-white" style={{ borderColor: 'var(--border)' }} />
           )}
+        </div>
+      )}
+
+      {/* Aviso de pago: comprobante (transferencia) o efectivo; un admin lo revisa */}
+      {mustPay && mine && payerUserId !== staff?.userId && (
+        <div className="rounded-2xl p-5 border shadow-card space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <div>
+            <h2 className="font-bold text-xs tracking-wide" style={{ color: 'var(--muted)' }}>¿YA PAGASTE?</h2>
+            <p className="text-sm mt-1">Avisa para que lo confirmen: sube el comprobante de la transferencia o di que pagaste en efectivo.</p>
+          </div>
+          <ClaimButton debtId={`h:${mine.id}`}
+            claim={claim ? { status: claim.status, method: claim.method, note: claim.note } : undefined} />
         </div>
       )}
     </div>
