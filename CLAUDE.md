@@ -43,6 +43,13 @@ con claves `chocho_*` (ver `CHOCHO_KEYS` en `src/lib/chocho.ts`). Sin políticas
 `/api/chocho/order` (cada persona) y `/api/chocho/admin` (cobradores; `saveItem`/`addItem` solo admins). Páginas: menú, pedir, mi-pedido, tabla, pagos
 (pestañas cobros/pagador/cierre/datos/menú). Sin historial por ahora. Precios del menú sembrados a partir de una foto del cartel: revisar.
 
+### Módulo 💸 Morosos (4.º módulo, `/morosos`)
+Junta lo que falta por pagar de los tres módulos (`loadDebts` en `src/lib/debts.ts`, sin migración). Todos ven «Lo que yo debo» agrupado por a quién
+pagar (con su cuenta guardada, `acct:<userId>`) y «Quién debe» (por persona; tu fila lleva «tú»); el enlace «Cobrar →» a la pantalla del día solo sale a cobradores/organizadores/admins.
+«A quién se le paga»: Cumpleaños = `payer_order_id`; Cevichao/Cevichocho = `settings` `payer_day:<fecha>` / `chocho_payer_day:<fecha>` (se escribe al elegir pagador;
+**días anteriores a este cambio no tienen registro**, salen «No se sabe a quién pagar»). `/pagos` y `/cevichocho/pagos` aceptan `?fecha=YYYY-MM-DD` (`DayPicker`,
+`pickDate` en `src/lib/date.ts`) para cobrar y borrar (🗑, `/api/admin/delete-order` ahora admite cobradores) pedidos de días anteriores.
+
 ## Roles y permisos (`src/lib/auth.ts`)
 `getStaff()` devuelve `{ isAdmin, canCollect, canOrganize }`. Los admins son superset.
 - `profiles.is_admin` — administra menú/precios y pedidos.

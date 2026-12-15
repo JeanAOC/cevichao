@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
 import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { todayDate } from '@/lib/date'
+import { dayLabel, pickDate, todayDate } from '@/lib/date'
+import DayPicker from '@/components/DayPicker'
 import { CHOCHO_KEYS, chochoLabel, itemsOfOrder, type ChochoOrder } from '@/lib/chocho'
 import { loadChochoMenu, loadChochoSettings } from '@/lib/chocho-server'
 import { parseAccount } from '@/lib/payment'
@@ -32,23 +33,37 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
   )
 }
 
-export default async function ChochoPagosPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function ChochoPagosPage({ searchParams }: { searchParams: Promise<{ tab?: string; fecha?: string }> }) {
   const staff = await getStaff()
   if (!staff) redirect('/login')
   if (!staff.canCollect) redirect('/cevichocho')
 
+  const { tab: rawTab, fecha } = await searchParams
   const today = todayDate()
-  const [{ menu, missing }, s, { data }] = await Promise.all([
+  // Cobros de otro día (?fecha=): solo en la pestaña de cobros; las demás pestañas son siempre de hoy
+  const date = (rawTab ?? 'cobros') === 'cobros' ? pickDate(fecha, today) : today
+  const isToday = date === today
+
+  const db = createAdminClient()
+  const [{ menu, missing }, s, { data }, { data: oldUnpaid }] = await Promise.all([
     loadChochoMenu(),
     loadChochoSettings(),
-    createAdminClient().from('chocho_orders').select('*, profile:profiles(display_name)')
-      .eq('order_date', today).order('created_at', { ascending: true }),
+    db.from('chocho_orders').select('*, profile:profiles(display_name)')
+      .eq('order_date', date).order('created_at', { ascending: true }),
+    // Días anteriores con pedidos sin pagar (para saltar directo a ellos)
+    db.from('chocho_orders').select('order_date').lt('order_date', today).eq('paid', false)
+      .order('order_date', { ascending: false }).limit(500),
   ])
   const orders = (data ?? []) as unknown as ChochoOrder[]
 
+  const counts = new Map<string, number>()
+  for (const r of oldUnpaid ?? []) counts.set(r.order_date, (counts.get(r.order_date) ?? 0) + 1)
+  const pendingDays = [...counts].slice(0, 14).map(([d, count]) => ({ date: d, count }))
+
   const isLocked = s[CHOCHO_KEYS.locked] === 'true'
+  // El pagador solo se guarda para el día de hoy; en días anteriores se marca pedido por pedido
   const [payerDate, payerId] = (s[CHOCHO_KEYS.payer] ?? '').split('|')
-  const payerUserId = payerDate === today && payerId ? payerId : null
+  const payerUserId = payerDate === date && payerId ? payerId : null
   const payerName = orders.find(o => o.user_id === payerUserId)?.profile?.display_name
 
   const isPaid = (o: ChochoOrder) => o.paid || o.user_id === payerUserId
@@ -65,11 +80,9 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
     { id: 'datos', label: 'Datos de cobro', icon: '🏦', badge: s[CHOCHO_KEYS.info] || s[CHOCHO_KEYS.qr] ? '✓' : undefined },
     ...(staff.isAdmin ? [{ id: 'menu', label: 'Menú', icon: '📖' }] : []),
   ]
-  const { tab: rawTab } = await searchParams
   const tab = tabs.some(t => t.id === rawTab) ? (rawTab as string) : 'cobros'
 
-  const rawLabel = new Date(today + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })
-  const dateLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1)
+  const dateLabel = dayLabel(date)
 
   return (
     <div className="space-y-4">
@@ -89,6 +102,8 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
 
       {tab === 'cobros' && (
         <>
+          <DayPicker basePath="/cevichocho/pagos" date={date} today={today} pendingDays={pendingDays} />
+
           <div className="grid grid-cols-3 gap-3">
             {[
               { label: 'Total', value: totalHoy, color: 'var(--text)' },
@@ -102,13 +117,13 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
             ))}
           </div>
 
-          <Card title={`Pedidos de hoy (${orders.length})`}
+          <Card title={`${isToday ? 'Pedidos de hoy' : 'Pedidos del día'} (${orders.length})`}
             hint={pendientes.length > 0 ? `${pendientes.length} sin pagar` : orders.length > 0 ? 'Todos pagaron 🎉' : undefined}
             action={pendientes.length > 0
-              ? <ActionButton endpoint={ENDPOINT} body={{ action: 'markAllPaid' }} variant="success" confirmText="Sí, marcar todos">Marcar todos pagados</ActionButton>
+              ? <ActionButton endpoint={ENDPOINT} body={{ action: 'markAllPaid', date }} variant="success" confirmText="Sí, marcar todos">Marcar todos pagados</ActionButton>
               : undefined}>
             {orders.length === 0 ? (
-              <p className="text-center py-6" style={{ color: 'var(--muted)' }}>Nadie ha pedido todavía</p>
+              <p className="text-center py-6" style={{ color: 'var(--muted)' }}>{isToday ? 'Nadie ha pedido todavía' : 'Ese día no hubo pedidos'}</p>
             ) : (
               <ul>
                 {rows.map(o => {
@@ -129,11 +144,16 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
                         </p>
                         <p className="text-sm font-extrabold font-display" style={{ color: 'var(--accent)' }}>{money(Number(o.total))}</p>
                       </div>
-                      {isPayer
-                        ? <span className="chip chip-info">Pagó en el local</span>
-                        : <ActionButton endpoint={ENDPOINT} body={{ action: 'setPaid', orderId: o.id, paid: !o.paid }} variant={o.paid ? 'success' : 'ghost'}>
-                            {o.paid ? '✓ Pagado' : 'Marcar pagado'}
-                          </ActionButton>}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isPayer
+                          ? <span className="chip chip-info">Pagó en el local</span>
+                          : <ActionButton endpoint={ENDPOINT} body={{ action: 'setPaid', orderId: o.id, paid: !o.paid }} variant={o.paid ? 'success' : 'ghost'}>
+                              {o.paid ? '✓ Pagado' : 'Marcar pagado'}
+                            </ActionButton>}
+                        <ActionButton endpoint={ENDPOINT} body={{ action: 'deleteOrder', orderId: o.id }} variant="danger" confirmText="Sí, borrar">
+                          🗑
+                        </ActionButton>
+                      </div>
                     </li>
                   )
                 })}

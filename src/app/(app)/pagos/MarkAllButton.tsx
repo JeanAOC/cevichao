@@ -3,14 +3,16 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-export default function MarkAllButton({ pending }: { pending: number }) {
+export default function MarkAllButton({ pending, date }: { pending: number; date?: string }) {
   const [confirm, setConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
   async function markAll() {
     setLoading(true)
-    await fetch('/api/pagos/mark-all', { method: 'POST' })
+    await fetch('/api/pagos/mark-all', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }),
+    })
     setLoading(false)
     setConfirm(false)
     router.refresh()

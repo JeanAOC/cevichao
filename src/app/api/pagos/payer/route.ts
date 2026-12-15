@@ -30,7 +30,11 @@ export async function POST(req: Request) {
       .eq('user_id', prevId).eq('order_date', today)
   }
 
-  const { error } = await admin.from('settings').upsert({ key: 'payer', value: userId ? `${today}|${userId}` : '' })
+  const { error } = await admin.from('settings').upsert([
+    { key: 'payer', value: userId ? `${today}|${userId}` : '' },
+    // Historial: quién pagó cada día (lo usa Morosos para decir a quién se le debe)
+    { key: `payer_day:${today}`, value: userId ?? '' },
+  ])
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   if (userId) {

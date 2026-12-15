@@ -1,6 +1,6 @@
 import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { todayDate } from '@/lib/date'
+import { pickDate, todayDate } from '@/lib/date'
 import { CHOCHO_KEYS } from '@/lib/chocho'
 import { sanitizeAccount } from '@/lib/payment'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
 
     case 'markAllPaid': {
       const { error } = await admin.from('chocho_orders')
-        .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', today).eq('paid', false)
+        .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', pickDate(body.date, today)).eq('paid', false)
       if (error) return dbError(error)
       return ok
     }
@@ -78,7 +78,11 @@ export async function POST(req: Request) {
     // Quién pagó en el local hoy: su pedido queda como pagado
     case 'setPayer': {
       if (body.userId !== null && !isUuid(body.userId)) return err('Persona inválida')
-      const { error } = await admin.from('settings').upsert({ key: CHOCHO_KEYS.payer, value: body.userId ? `${today}|${body.userId}` : '' })
+      const { error } = await admin.from('settings').upsert([
+        { key: CHOCHO_KEYS.payer, value: body.userId ? `${today}|${body.userId}` : '' },
+        // Historial: quién pagó cada día (lo usa Morosos para decir a quién se le debe)
+        { key: `chocho_payer_day:${today}`, value: body.userId ?? '' },
+      ])
       if (error) return err(error.message, 500)
       if (body.userId) {
         const { error: payError } = await admin.from('chocho_orders')

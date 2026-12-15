@@ -59,6 +59,12 @@ export default async function InicioPage() {
       status: openEvents ? `${openEvents} evento${openEvents !== 1 ? 's' : ''} abierto${openEvents !== 1 ? 's' : ''}` : 'Sin eventos abiertos',
       bg: 'var(--accent)', fg: 'var(--accent-fg)', cta: 'Ver eventos →',
     },
+    {
+      href: '/morosos', icon: '💸', title: 'Morosos',
+      text: 'Quién debe, de qué y a quién se le paga.',
+      status: 'Cevichao, Cevichocho y Cumpleaños',
+      bg: 'var(--danger)', fg: 'var(--danger-fg)', cta: 'Ver deudas →',
+    },
   ]
 
   return (
@@ -73,7 +79,7 @@ export default async function InicioPage() {
         <p className="mt-2 text-lg" style={{ color: 'var(--muted)' }}>¿Qué vamos a hacer hoy?</p>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {modules.map(m => (
           <Link key={m.href} href={m.href}
             className="press group relative overflow-hidden rounded-3xl p-6 min-h-56 flex flex-col justify-end shadow-card transition-transform hover:-translate-y-1"

@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { todayDate } from '@/lib/date'
+import { dayLabel, pickDate, todayDate } from '@/lib/date'
+import DayPicker from '@/components/DayPicker'
+import ActionButton from '@/components/ActionButton'
 import type { Order } from '@/types'
 import LockButton from '@/app/admin/LockButton'
 import MarkPaidButton from '@/app/admin/MarkPaidButton'
@@ -37,27 +39,38 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
   )
 }
 
-export default async function PagosPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+export default async function PagosPage({ searchParams }: { searchParams: Promise<{ tab?: string; fecha?: string }> }) {
   const staff = await getStaff()
   if (!staff) redirect('/login')
   if (!staff.canCollect) redirect('/dashboard')
 
-  const { tab: rawTab } = await searchParams
+  const { tab: rawTab, fecha } = await searchParams
   const tab: TabId = TABS.some(t => t.id === rawTab) ? (rawTab as TabId) : 'cobros'
 
   const admin = createAdminClient()
   const today = todayDate()
+  // Cobros de otro día (?fecha=): solo en la pestaña de cobros; las demás pestañas son siempre de hoy
+  const date = tab === 'cobros' ? pickDate(fecha, today) : today
+  const isToday = date === today
 
-  const [{ data: orders }, { data: settings }] = await Promise.all([
+  const [{ data: orders }, { data: settings }, { data: oldUnpaid }] = await Promise.all([
     admin.from('orders').select('*, profile:profiles(display_name)')
-      .eq('order_date', today).order('created_at', { ascending: true }) as unknown as Promise<{ data: Order[] | null }>,
+      .eq('order_date', date).order('created_at', { ascending: true }) as unknown as Promise<{ data: Order[] | null }>,
     admin.from('settings').select('key, value').in('key', ['orders_locked', 'payer', 'payment_info', 'payment_qr']),
+    // Días anteriores con pedidos sin pagar (para saltar directo a ellos)
+    admin.from('orders').select('order_date').lt('order_date', today).eq('paid', false).neq('protein', 'no_por_hoy')
+      .order('order_date', { ascending: false }).limit(500),
   ])
+
+  const counts = new Map<string, number>()
+  for (const r of oldUnpaid ?? []) counts.set(r.order_date, (counts.get(r.order_date) ?? 0) + 1)
+  const pendingDays = [...counts].slice(0, 14).map(([d, count]) => ({ date: d, count }))
 
   const s: Record<string, string> = Object.fromEntries((settings ?? []).map(r => [r.key, String(r.value ?? '')]))
   const isLocked = s.orders_locked === 'true'
+  // El pagador solo se guarda para el día de hoy; en días anteriores se marca pedido por pedido
   const [payerDate, payerId] = (s.payer ?? '').split('|')
-  const payerUserId = payerDate === today && payerId ? payerId : null
+  const payerUserId = payerDate === date && payerId ? payerId : null
 
   const real = (orders ?? []).filter(o => o.protein !== 'no_por_hoy')
   const isPaid = (o: Order) => o.paid || o.user_id === payerUserId
@@ -68,8 +81,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const rows = [...real].sort((a, b) => Number(isPaid(a)) - Number(isPaid(b))) // pendientes primero
   const payerName = real.find(o => o.user_id === payerUserId)?.profile?.display_name
 
-  const rawLabel = new Date(today + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })
-  const dateLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1)
+  const dateLabel = dayLabel(date)
 
   // Mini indicador al lado de cada pestaña
   const badge: Partial<Record<TabId, string>> = {
@@ -123,6 +135,8 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
       {/* Cobros */}
       {tab === 'cobros' && (
         <>
+          <DayPicker basePath="/pagos" date={date} today={today} pendingDays={pendingDays} />
+
           <div className="grid grid-cols-3 gap-3">
             {[
               { label: 'Total', value: totalHoy, color: 'var(--text)' },
@@ -136,11 +150,11 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
 
-          <Card title={`Pedidos de hoy (${real.length})`}
+          <Card title={`${isToday ? 'Pedidos de hoy' : 'Pedidos del día'} (${real.length})`}
             hint={pendientes.length > 0 ? `${pendientes.length} sin pagar` : real.length > 0 ? 'Todos pagaron 🎉' : undefined}
-            action={pendientes.length > 0 ? <MarkAllButton pending={pendientes.length} /> : undefined}>
+            action={pendientes.length > 0 ? <MarkAllButton pending={pendientes.length} date={date} /> : undefined}>
             {real.length === 0 ? (
-              <p className="text-center py-6" style={{ color: 'var(--muted)' }}>Nadie ha pedido todavía</p>
+              <p className="text-center py-6" style={{ color: 'var(--muted)' }}>{isToday ? 'Nadie ha pedido todavía' : 'Ese día no hubo pedidos'}</p>
             ) : (
               <ul>
                 {rows.map(o => {
@@ -158,9 +172,14 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
                         <p className="font-bold truncate leading-tight">{name}</p>
                         <p className="text-sm font-extrabold font-display" style={{ color: 'var(--accent)' }}>${Number(o.total).toFixed(2)}</p>
                       </div>
-                      {isPayer
-                        ? <span className="chip chip-info">Pagó en el local</span>
-                        : <MarkPaidButton orderId={o.id} paid={o.paid} />}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isPayer
+                          ? <span className="chip chip-info">Pagó en el local</span>
+                          : <MarkPaidButton orderId={o.id} paid={o.paid} />}
+                        <ActionButton endpoint="/api/admin/delete-order" body={{ orderId: o.id }} variant="danger" confirmText="Sí, borrar">
+                          🗑
+                        </ActionButton>
+                      </div>
                     </li>
                   )
                 })}

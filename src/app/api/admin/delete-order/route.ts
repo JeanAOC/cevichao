@@ -1,16 +1,14 @@
-import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireCollector } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 
+/** Borra un pedido (de cualquier día). Lo pueden hacer admins y cobradores (los admins también cobran). */
 export async function POST(req: Request) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const auth = await requireCollector()
+  if ('error' in auth) return auth.error
 
-  const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).single()
-  if (!profile?.is_admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-
-  const { orderId } = await req.json()
+  const { orderId } = await req.json().catch(() => ({}))
+  if (typeof orderId !== 'string') return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 })
   const admin = createAdminClient()
   const { error } = await admin.from('orders').delete().eq('id', orderId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

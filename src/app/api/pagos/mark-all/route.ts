@@ -1,17 +1,20 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireCollector } from '@/lib/auth'
-import { todayDate } from '@/lib/date'
+import { pickDate } from '@/lib/date'
 import { NextResponse } from 'next/server'
 
-/** Marca como pagados todos los pedidos de hoy que sigan pendientes. */
-export async function POST() {
+/** Marca como pagados todos los pedidos de un día (hoy si no se indica) que sigan pendientes. */
+export async function POST(req: Request) {
   const auth = await requireCollector()
   if ('error' in auth) return auth.error
+
+  const { date } = await req.json().catch(() => ({}))
+  const day = pickDate(date)
 
   const admin = createAdminClient()
   const { error } = await admin.from('orders')
     .update({ paid: true, paid_at: new Date().toISOString() })
-    .eq('order_date', todayDate())
+    .eq('order_date', day)
     .neq('protein', 'no_por_hoy')
     .eq('paid', false)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
