@@ -1,8 +1,9 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireOrganizer } from '@/lib/auth'
-import { DECLINED, EXCLUDED, parseAmount } from '@/lib/cumple'
+import { DECLINED, EXCLUDED, isExcluded, parseAmount } from '@/lib/cumple'
 import { sanitizeAccount } from '@/lib/payment'
 import { deleteClaims } from '@/lib/claims'
+import { debtInfo, logAudit, logDebtAudit } from '@/lib/audit'
 import { ensureEveryoneInEvent, loadSodas, saveSodas, sodaKey } from '@/lib/cumple-server'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
 import { NextResponse } from 'next/server'
@@ -153,9 +154,26 @@ export async function POST(req: Request) {
       const description = attending ? text(body.description, 200) : body.excluded === true ? EXCLUDED : DECLINED
       const fields = { attending, description, amount, extras_amount: extras }
 
+      const nowExcluded = !attending && body.excluded === true
+      const logExclusion = async (action: 'set_excluded' | 'unset_excluded', who: { userId: string | null; name: string }) => {
+        const { data: ev } = await admin.from('events').select('name, event_date').eq('id', body.eventId).maybeSingle()
+        await logAudit({
+          actor: auth.staff, action, module: 'cumple', targetUserId: who.userId, targetName: who.name,
+          detail: `Cumpleaños · ${ev?.name ?? 'evento'}`,
+          meta: { event: ev?.name ?? null, date: ev?.event_date ?? null },
+        })
+      }
+
       if (isUuid(body.orderId)) {
+        const { data: prev } = await admin.from('event_orders').select('name, user_id, attending, description')
+          .eq('id', body.orderId).eq('event_id', body.eventId).maybeSingle()
         const { error } = await admin.from('event_orders').update(fields).eq('id', body.orderId).eq('event_id', body.eventId)
         if (error) return dbError(error)
+        if (prev) {
+          const wasExcluded = isExcluded(prev)
+          if (nowExcluded && !wasExcluded) await logExclusion('set_excluded', { userId: prev.user_id, name: prev.name })
+          if (!nowExcluded && wasExcluded) await logExclusion('unset_excluded', { userId: prev.user_id, name: prev.name })
+        }
         return ok
       }
 
@@ -173,14 +191,17 @@ export async function POST(req: Request) {
       if (error) {
         return error.code === '23505' ? err('Esa persona ya está en el evento') : dbError(error)
       }
+      if (nowExcluded) await logExclusion('set_excluded', { userId, name })
       return ok
     }
 
     case 'deleteOrder': {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
+      const info = await debtInfo(`e:${body.orderId}`) // antes de borrar, para saber de quién era
       const { error } = await admin.from('event_orders').delete().eq('id', body.orderId)
       if (error) return dbError(error)
       await deleteClaims([`e:${body.orderId}`])
+      await logDebtAudit(auth.staff, 'delete_order', info)
       return ok
     }
 
@@ -198,6 +219,14 @@ export async function POST(req: Request) {
       const { data: ev } = await admin.from('events').select('payer_order_id, payment_info, payment_qr').eq('id', body.eventId).maybeSingle()
       const { error } = await admin.from('events').update({ payer_order_id: body.orderId }).eq('id', body.eventId)
       if (error) return dbError(error)
+      {
+        const payerInfo = body.orderId ? await debtInfo(`e:${body.orderId}`) : null
+        const { data: evName } = await admin.from('events').select('name').eq('id', body.eventId).maybeSingle()
+        await logAudit({
+          actor: auth.staff, action: 'set_payer', module: 'cumple', targetUserId: payerInfo?.userId, targetName: payerInfo?.name,
+          detail: body.orderId ? `Pagó la cuenta · ${evName?.name ?? 'evento'}` : `Quitó quién pagó · ${evName?.name ?? 'evento'}`,
+        })
+      }
 
       // La cuenta de cobro es de quien paga: si esa persona ya tiene una guardada, se pone sola
       if (body.orderId && ev) {
@@ -215,10 +244,12 @@ export async function POST(req: Request) {
     case 'setPaid': {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
       const paid = body.paid === true
+      const info = await debtInfo(`e:${body.orderId}`)
       const { error } = await admin.from('event_orders')
         .update({ paid, paid_at: paid ? new Date().toISOString() : null }).eq('id', body.orderId)
       if (error) return dbError(error)
       if (paid) await deleteClaims([`e:${body.orderId}`]) // ya pagado: el comprobante (si había) se borra
+      await logDebtAudit(auth.staff, paid ? 'mark_paid' : 'unmark_paid', info)
       return ok
     }
 
@@ -230,6 +261,13 @@ export async function POST(req: Request) {
         .select('id')
       if (error) return dbError(error)
       await deleteClaims((done ?? []).map(o => `e:${o.id}`))
+      if ((done ?? []).length > 0) {
+        const { data: ev } = await admin.from('events').select('name').eq('id', body.eventId).maybeSingle()
+        await logAudit({
+          actor: auth.staff, action: 'mark_all_paid', module: 'cumple',
+          detail: `${done!.length} persona${done!.length !== 1 ? 's' : ''} · ${ev?.name ?? 'evento'}`,
+        })
+      }
       return ok
     }
 

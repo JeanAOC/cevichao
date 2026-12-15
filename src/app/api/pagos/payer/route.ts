@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireCollector } from '@/lib/auth'
-import { todayDate } from '@/lib/date'
+import { shortDay, todayDate } from '@/lib/date'
+import { logAudit, nameOfUser } from '@/lib/audit'
 import { getSavedAccount, nextPayerAccount } from '@/lib/saved-account'
 import { NextResponse } from 'next/server'
 
@@ -36,6 +37,10 @@ export async function POST(req: Request) {
     { key: `payer_day:${today}`, value: userId ?? '' },
   ])
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  await logAudit({
+    actor: auth.staff, action: 'set_payer', module: 'cevichao', targetUserId: userId, targetName: await nameOfUser(userId),
+    detail: userId ? `Pagador del ${shortDay(today)}` : `Quitó el pagador del ${shortDay(today)}`,
+  })
 
   if (userId) {
     await admin.from('orders').update({ paid: true, paid_at: new Date().toISOString() })

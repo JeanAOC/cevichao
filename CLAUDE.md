@@ -54,6 +54,12 @@ Se guarda en `payment_claims` (migración `2026-12-16-comprobantes.sql`, se corr
 (`c:`/`h:`/`e:` + id del pedido). Solo **admins** revisan (`ReviewControls`, `/api/pagos/review`, con modal de «se borrará el comprobante»); aprobar o rechazar **borra la foto**.
 Cualquier otra ruta que marque pagado o borre un pedido llama `deleteClaims` (`src/lib/claims.ts`), así no quedan fotos huérfanas.
 
+### 🔍 Auditoría (`/auditoria`, migración `2026-12-17-auditoria.sql`)
+Registro solo-agregar (`audit_log`, con trigger que impide editar/borrar) de quién marcó/quitó pagado, marcó todos, aprobó/rechazó comprobantes, avisó/canceló un pago,
+borró pedidos o cambió el pagador, en los 3 módulos. Se escribe con `logAudit`/`logDebtAudit` (`src/lib/audit.ts`, nunca rompe la acción original). La pantalla la ve
+**solo** quien tiene `profiles.can_audit` (`staff.canAudit`; los admins NO entran sin él). La migración se lo da a «Jean Admin» y «Jeremy Muñoz».
+Pendiente/no registrado: editar pedidos ajenos (`/api/admin/update-order`) y cambios de menú.
+
 ## Roles y permisos (`src/lib/auth.ts`)
 `getStaff()` devuelve `{ isAdmin, canCollect, canOrganize }`. Los admins son superset.
 - `profiles.is_admin` — administra menú/precios y pedidos.

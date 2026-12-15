@@ -1,7 +1,9 @@
 import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { pickDate, todayDate } from '@/lib/date'
+import { pickDate, shortDay, todayDate } from '@/lib/date'
+import { money } from '@/lib/menu'
 import { deleteClaims } from '@/lib/claims'
+import { debtInfo, logAudit, logDebtAudit, nameOfUser } from '@/lib/audit'
 import { CHOCHO_KEYS } from '@/lib/chocho'
 import { sanitizeAccount } from '@/lib/payment'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
@@ -50,27 +52,39 @@ export async function POST(req: Request) {
     case 'setPaid': {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
       const paid = body.paid === true
+      const info = await debtInfo(`h:${body.orderId}`)
       const { error } = await admin.from('chocho_orders')
         .update({ paid, paid_at: paid ? new Date().toISOString() : null }).eq('id', body.orderId)
       if (error) return dbError(error)
       if (paid) await deleteClaims([`h:${body.orderId}`]) // ya pagado: el comprobante (si había) se borra
+      await logDebtAudit(staff, paid ? 'mark_paid' : 'unmark_paid', info)
       return ok
     }
 
     case 'markAllPaid': {
+      const day = pickDate(body.date, today)
       const { data: done, error } = await admin.from('chocho_orders')
-        .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', pickDate(body.date, today)).eq('paid', false)
-        .select('id')
+        .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', day).eq('paid', false)
+        .select('id, total')
       if (error) return dbError(error)
       await deleteClaims((done ?? []).map(o => `h:${o.id}`))
+      if ((done ?? []).length > 0) {
+        const total = (done ?? []).reduce((n, o) => n + Number(o.total), 0)
+        await logAudit({
+          actor: staff, action: 'mark_all_paid', module: 'cevichocho', amount: total,
+          detail: `${done!.length} pedido${done!.length !== 1 ? 's' : ''} del ${shortDay(day)} · ${money(total)}`,
+        })
+      }
       return ok
     }
 
     case 'deleteOrder': {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
+      const info = await debtInfo(`h:${body.orderId}`) // antes de borrar, para saber de quién era
       const { error } = await admin.from('chocho_orders').delete().eq('id', body.orderId)
       if (error) return dbError(error)
       await deleteClaims([`h:${body.orderId}`])
+      await logDebtAudit(staff, 'delete_order', info)
       return ok
     }
 
@@ -89,6 +103,10 @@ export async function POST(req: Request) {
         { key: `chocho_payer_day:${today}`, value: body.userId ?? '' },
       ])
       if (error) return err(error.message, 500)
+      await logAudit({
+        actor: staff, action: 'set_payer', module: 'cevichocho', targetUserId: body.userId, targetName: await nameOfUser(body.userId),
+        detail: body.userId ? `Pagador del ${shortDay(today)}` : `Quitó el pagador del ${shortDay(today)}`,
+      })
       if (body.userId) {
         const { error: payError } = await admin.from('chocho_orders')
           .update({ paid: true, paid_at: new Date().toISOString() }).eq('user_id', body.userId).eq('order_date', today)

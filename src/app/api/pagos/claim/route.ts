@@ -3,6 +3,7 @@ import { getStaff } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { loadDebts } from '@/lib/debts'
 import { deleteClaims, PROOF_BUCKET } from '@/lib/claims'
+import { debtInfo, logDebtAudit } from '@/lib/audit'
 import { NextResponse } from 'next/server'
 
 const err = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
   if (body.action === 'cancel') {
     if (!existing || existing.user_id !== staff.userId) return err('No hay nada que cancelar', 404)
     await deleteClaims([debtId])
+    await logDebtAudit(staff, 'claim_cancel', await debtInfo(debtId))
     return NextResponse.json({ ok: true })
   }
 
@@ -59,5 +61,6 @@ export async function POST(req: Request) {
     if (proofPath) await admin.storage.from(PROOF_BUCKET).remove([proofPath])
     return err(error.code === '42P01' || error.code === 'PGRST205' ? MISSING : error.message, 500)
   }
+  await logDebtAudit(staff, 'claim_submit', await debtInfo(debtId), body.method === 'cash' ? 'efectivo' : 'transferencia con foto')
   return NextResponse.json({ ok: true })
 }

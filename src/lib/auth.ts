@@ -9,6 +9,8 @@ export interface Staff {
   canCollect: boolean
   /** Puede crear y manejar eventos de cumpleaños. Los admins también. */
   canOrganize: boolean
+  /** Puede ver la Auditoría. NO lo dan los admins: es un permiso aparte (profiles.can_audit). */
+  canAudit: boolean
 }
 
 /** Usuario actual con sus permisos, o null si no hay sesión. */
@@ -25,6 +27,7 @@ export async function getStaff(): Promise<Staff | null> {
     isAdmin,
     canCollect: isAdmin || !!profile?.can_collect,
     canOrganize: isAdmin || !!profile?.can_organize,
+    canAudit: !!profile?.can_audit,
   }
 }
 

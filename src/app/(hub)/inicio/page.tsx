@@ -67,6 +67,16 @@ export default async function InicioPage() {
     },
   ]
 
+  // Auditoría: solo para quien tiene el permiso (can_audit)
+  if (staff?.canAudit) {
+    modules.push({
+      href: '/auditoria', icon: '🔍', title: 'Auditoría',
+      text: 'Quién marcó pagado, aprobó comprobantes o borró pedidos.',
+      status: 'Solo tú puedes verla',
+      bg: 'var(--text)', fg: 'var(--bg)', cta: 'Ver registro →',
+    })
+  }
+
   return (
     <div className="space-y-8">
       <div>
