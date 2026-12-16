@@ -23,12 +23,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: payRows } = await createAdminClient().from('settings').select('key, value').in('key', ['payer', 'payment_info', 'payment_qr'])
   const s: Record<string, string> = Object.fromEntries((payRows ?? []).map(r => [r.key, String(r.value ?? '')]))
   const [payerDate, payerId] = (s.payer ?? '').split('|')
-  const needsAccount = payerDate === todayDate() && payerId === staff.userId && !s.payment_info && !s.payment_qr
+  const isPayerNow = payerDate === todayDate() && payerId === staff.userId
+  const needsAccount = isPayerNow && !s.payment_info && !s.payment_qr
 
   return (
     <div className="min-h-screen pb-20 sm:pb-0">
       <Navbar displayName={staff.displayName} brand={{ icon: '🐟', name: 'Cevichao' }}
-        items={staff.canCollect ? [...NAV, PAGOS] : NAV} />
+        items={staff.canCollect || isPayerNow ? [...NAV, PAGOS] : NAV} />
       <AutoRefresh />
       {needsAccount && (
         <PayerAccountModal href="/mi-pedido#cuenta" hideOnPath="/mi-pedido"

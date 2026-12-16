@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getStaff } from '@/lib/auth'
+import { isPayerToday } from '@/lib/payer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
@@ -38,12 +39,15 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
 export default async function ChochoPagosPage({ searchParams }: { searchParams: Promise<{ tab?: string; fecha?: string }> }) {
   const staff = await getStaff()
   if (!staff) redirect('/login')
-  if (!staff.canCollect) redirect('/cevichocho')
+  // Cobradores y admins entran completo. El pagador de hoy entra solo a «Cobros» de hoy (marcar quién le pagó).
+  const payerOnly = !staff.canCollect
+  if (payerOnly && !(await isPayerToday('cevichocho', staff.userId))) redirect('/cevichocho')
 
-  const { tab: rawTab, fecha } = await searchParams
+  const { tab: rawTabParam, fecha } = await searchParams
+  const rawTab = payerOnly ? 'cobros' : rawTabParam
   const today = todayDate()
   // Cobros de otro día (?fecha=): solo en la pestaña de cobros; las demás pestañas son siempre de hoy
-  const date = (rawTab ?? 'cobros') === 'cobros' ? pickDate(fecha, today) : today
+  const date = (rawTab ?? 'cobros') === 'cobros' && !payerOnly ? pickDate(fecha, today) : today
   const isToday = date === today
 
   const db = createAdminClient()
@@ -107,11 +111,15 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
         </div>
       )}
 
-      <TabNav ariaLabel="Secciones de pagos de Cevichocho" basePath="/cevichocho/pagos" defaultTab="cobros" active={tab} tabs={tabs} />
+      {!payerOnly && <TabNav ariaLabel="Secciones de pagos de Cevichocho" basePath="/cevichocho/pagos" defaultTab="cobros" active={tab} tabs={tabs} />}
 
       {tab === 'cobros' && (
         <>
-          <DayPicker basePath="/cevichocho/pagos" date={date} today={today} pendingDays={pendingDays} />
+          {payerOnly
+            ? <p className="text-sm rounded-xl border px-4 py-3" style={{ background: 'var(--card)', borderColor: 'var(--border)', color: 'var(--muted)' }}>
+                Hoy te pagan a ti. Marca a quien ya te pagó; lo demás lo maneja el administrador.
+              </p>
+            : <DayPicker basePath="/cevichocho/pagos" date={date} today={today} pendingDays={pendingDays} />}
 
           <div className="grid grid-cols-3 gap-3">
             {[
@@ -167,9 +175,11 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
                             : <ActionButton endpoint={ENDPOINT} body={{ action: 'setPaid', orderId: o.id, paid: !o.paid }} variant={o.paid ? 'success' : 'ghost'}>
                                 {o.paid ? '✓ Pagado' : 'Marcar pagado'}
                               </ActionButton>}
-                        <ActionButton endpoint={ENDPOINT} body={{ action: 'deleteOrder', orderId: o.id }} variant="danger" confirmText="Sí, borrar">
-                          🗑
-                        </ActionButton>
+                        {!payerOnly && (
+                          <ActionButton endpoint={ENDPOINT} body={{ action: 'deleteOrder', orderId: o.id }} variant="danger" confirmText="Sí, borrar">
+                            🗑
+                          </ActionButton>
+                        )}
                       </div>
                     </li>
                   )

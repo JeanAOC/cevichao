@@ -123,7 +123,7 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
                     {r.target_name && !self && <> → <b>{r.target_name}</b></>}
                     {self && <span style={{ color: 'var(--muted)' }}> (a sí mismo)</span>}
                   </p>
-                  {m && (m.order || m.date || m.payer || m.event) ? (
+                  {m && (m.order || m.date || m.payer || m.event || m.people) ? (
                     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
                       {m.order && <><dt style={{ color: 'var(--muted)' }}>Pedido</dt><dd>{m.order}</dd></>}
                       {m.event && <><dt style={{ color: 'var(--muted)' }}>Evento</dt><dd>{m.event}</dd></>}
@@ -136,6 +136,19 @@ export default async function AuditoriaPage({ searchParams }: { searchParams: Pr
                       )}
                       {m.before && m.after && <><dt style={{ color: 'var(--muted)' }}>Estado</dt><dd>{m.before} → <b>{m.after}</b></dd></>}
                       {m.extra && <><dt style={{ color: 'var(--muted)' }}>Nota</dt><dd>{m.extra}</dd></>}
+                      {m.people && m.people.length > 0 && (
+                        <><dt style={{ color: 'var(--muted)' }}>Marcó a ({m.people.length})</dt>
+                          <dd>
+                            <ul className="space-y-0.5">
+                              {m.people.map((p, i) => (
+                                <li key={i}>
+                                  {p.name}
+                                  {typeof p.amount === 'number' && <> · <b style={{ color: 'var(--accent)' }}>{money(p.amount)}</b></>}
+                                </li>
+                              ))}
+                            </ul>
+                          </dd></>
+                      )}
                     </dl>
                   ) : (r.detail || r.amount !== null) && (
                     <p className="text-sm" style={{ color: 'var(--muted)' }}>

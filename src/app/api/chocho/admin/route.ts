@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { pickDate, shortDay, todayDate } from '@/lib/date'
 import { money } from '@/lib/menu'
 import { deleteClaims } from '@/lib/claims'
-import { debtInfo, logAudit, logDebtAudit, nameOfUser } from '@/lib/audit'
+import { debtInfo, logAudit, logDebtAudit, nameMapOf, nameOfUser } from '@/lib/audit'
 import { CHOCHO_KEYS } from '@/lib/chocho'
 import { sanitizeAccount } from '@/lib/payment'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
@@ -46,11 +46,19 @@ export async function POST(req: Request) {
   const { data: payer } = await admin.from('settings').select('value').eq('key', CHOCHO_KEYS.payer).maybeSingle()
   const [prevDate, prevId] = String(payer?.value ?? '').split('|')
   const payerToday = prevDate === today && prevId ? prevId : null
-  if (!staff.canCollect && !(body.action === 'savePayment' && payerToday === staff.userId)) return err('Forbidden', 403)
+  // Además, el pagador de hoy puede marcar quién le pagó (setPaid / markAllPaid, solo pedidos de hoy)
+  const isPayer = payerToday === staff.userId
+  const payerActions = ['savePayment', 'setPaid', 'markAllPaid']
+  if (!staff.canCollect && !(isPayer && payerActions.includes(body.action))) return err('Forbidden', 403)
+  const asPayer = !staff.canCollect
 
   switch (body.action) {
     case 'setPaid': {
       if (!isUuid(body.orderId)) return err('Pedido inválido')
+      if (asPayer) {
+        const { data: o } = await admin.from('chocho_orders').select('order_date').eq('id', body.orderId).maybeSingle()
+        if (!o || o.order_date !== today) return err('Forbidden', 403)
+      }
       const paid = body.paid === true
       const info = await debtInfo(`h:${body.orderId}`)
       const { error } = await admin.from('chocho_orders')
@@ -62,17 +70,22 @@ export async function POST(req: Request) {
     }
 
     case 'markAllPaid': {
-      const day = pickDate(body.date, today)
+      const day = asPayer ? today : pickDate(body.date, today)
       const { data: done, error } = await admin.from('chocho_orders')
         .update({ paid: true, paid_at: new Date().toISOString() }).eq('order_date', day).eq('paid', false)
-        .select('id, total')
+        .select('id, total, user_id')
       if (error) return dbError(error)
       await deleteClaims((done ?? []).map(o => `h:${o.id}`))
       if ((done ?? []).length > 0) {
         const total = (done ?? []).reduce((n, o) => n + Number(o.total), 0)
+        const names = await nameMapOf(done!.map(o => o.user_id))
         await logAudit({
           actor: staff, action: 'mark_all_paid', module: 'cevichocho', amount: total,
           detail: `${done!.length} pedido${done!.length !== 1 ? 's' : ''} del ${shortDay(day)} · ${money(total)}`,
+          meta: {
+            date: day,
+            people: done!.map(o => ({ name: names.get(o.user_id) ?? 'Usuario', amount: Number(o.total) })),
+          },
         })
       }
       return ok

@@ -102,6 +102,8 @@ export default async function EventPage({ params, searchParams }: {
       { id: 'pagar', label: 'Pagar', icon: '💳' },
       // Si el organizador te eligió como quien pagó la cuenta, aquí pones dónde te depositan
       ...(me?.isPayer ? [{ id: 'micuenta', label: 'Mi cuenta', icon: '🏦', badge: event.payment_info || event.payment_qr ? undefined : '!' }] : []),
+      // ...y también marcas quién ya te pagó (solo eso: lo demás es del organizador)
+      ...(me?.isPayer ? [{ id: 'pagos', label: 'Cobros', icon: '💵', badge: summary.pending > 0 ? String(summary.lines.filter(l => !l.paidNow).length) : undefined }] : []),
     ] : []),
     { id: 'pedidos', label: 'Pedidos', icon: '🍽️', badge: summary.lines.some(l => l.attending || l.soda > 0) ? String(summary.lines.filter(l => l.attending || l.soda > 0).length) : undefined },
     { id: 'resumen', label: 'Resumen', icon: '📊' },
@@ -402,7 +404,7 @@ export default async function EventPage({ params, searchParams }: {
       )}
 
       {/* ───────── Pagos (organizador) ───────── */}
-      {organizer && tab === 'pagos' && (
+      {(organizer || me?.isPayer) && tab === 'pagos' && (
         <>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Total a recoger" value={money(summary.totalToCollect)} />

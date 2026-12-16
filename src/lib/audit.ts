@@ -57,6 +57,8 @@ export interface AuditMeta {
   extra?: string
   before?: string
   after?: string
+  /** «Marcó todos pagados»: a quiénes alcanzó (y cuánto era de cada uno, si se sabe) */
+  people?: { name: string; amount?: number | null }[]
 }
 
 export interface DebtInfo {
@@ -84,6 +86,18 @@ export async function nameOfUser(id: string | null | undefined): Promise<string 
   if (!id) return null
   const { data } = await createAdminClient().from('profiles').select('display_name').eq('id', id).maybeSingle()
   return data?.display_name ?? null
+}
+
+/** Nombres de varias cuentas de una vez (para listar a quiénes alcanzó una acción masiva). */
+export async function nameMapOf(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  const list = [...new Set(ids.filter((i): i is string => !!i))]
+  if (list.length === 0) return map
+  try {
+    const { data } = await createAdminClient().from('profiles').select('id, display_name').in('id', list)
+    for (const p of data ?? []) map.set(p.id, p.display_name)
+  } catch { /* se registra igual, sin nombres */ }
+  return map
 }
 
 /** Pagador de un día: el guardado para ese día, o el actual si es de esa fecha. */

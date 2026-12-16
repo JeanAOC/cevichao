@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireOrganizer } from '@/lib/auth'
+import { getStaff } from '@/lib/auth'
 import { DECLINED, EXCLUDED, isExcluded, parseAmount } from '@/lib/cumple'
 import { sanitizeAccount } from '@/lib/payment'
 import { deleteClaims } from '@/lib/claims'
@@ -28,14 +28,34 @@ const validDate = (v: unknown): v is string => typeof v === 'string' && DATE.tes
  *  setPayer, setPaid, markAllPaid, savePayment, linkAccount
  */
 export async function POST(req: Request) {
-  const auth = await requireOrganizer()
-  if ('error' in auth) return auth.error
+  const staff = await getStaff()
+  if (!staff) return err('Unauthorized', 401)
+  const auth = { staff }
 
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object') return err('Datos inválidos')
 
   const admin = createAdminClient()
   const ok = NextResponse.json({ ok: true })
+
+  // Organizadores y admins hacen todo. Quien pagó la cuenta del evento solo puede marcar quién le pagó (setPaid / markAllPaid).
+  if (!staff.canOrganize) {
+    let eventId: string | null = null
+    if (body.action === 'markAllPaid' && isUuid(body.eventId)) eventId = body.eventId
+    if (body.action === 'setPaid' && isUuid(body.orderId)) {
+      const { data: o } = await admin.from('event_orders').select('event_id').eq('id', body.orderId).maybeSingle()
+      eventId = o?.event_id ?? null
+    }
+    let allowed = false
+    if (eventId) {
+      const { data: ev } = await admin.from('events').select('payer_order_id').eq('id', eventId).maybeSingle()
+      if (ev?.payer_order_id) {
+        const { data: po } = await admin.from('event_orders').select('user_id').eq('id', ev.payer_order_id).maybeSingle()
+        allowed = !!po?.user_id && po.user_id === staff.userId
+      }
+    }
+    if (!allowed) return err('Forbidden', 403)
+  }
 
   switch (body.action) {
     case 'createEvent': {
@@ -258,14 +278,18 @@ export async function POST(req: Request) {
       const { data: done, error } = await admin.from('event_orders')
         .update({ paid: true, paid_at: new Date().toISOString() })
         .eq('event_id', body.eventId).eq('is_birthday', false).eq('paid', false)
-        .select('id')
+        .select('id, name')
       if (error) return dbError(error)
       await deleteClaims((done ?? []).map(o => `e:${o.id}`))
       if ((done ?? []).length > 0) {
-        const { data: ev } = await admin.from('events').select('name').eq('id', body.eventId).maybeSingle()
+        const { data: ev } = await admin.from('events').select('name, event_date').eq('id', body.eventId).maybeSingle()
         await logAudit({
           actor: auth.staff, action: 'mark_all_paid', module: 'cumple',
           detail: `${done!.length} persona${done!.length !== 1 ? 's' : ''} · ${ev?.name ?? 'evento'}`,
+          meta: {
+            event: ev?.name ?? null, date: ev?.event_date ?? null,
+            people: done!.map(o => ({ name: o.name as string })),
+          },
         })
       }
       return ok

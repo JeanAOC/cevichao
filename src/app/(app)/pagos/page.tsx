@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getStaff } from '@/lib/auth'
+import { isPayerToday } from '@/lib/payer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
@@ -44,15 +45,17 @@ function Card({ title, hint, action, children }: { title: string; hint?: string;
 export default async function PagosPage({ searchParams }: { searchParams: Promise<{ tab?: string; fecha?: string }> }) {
   const staff = await getStaff()
   if (!staff) redirect('/login')
-  if (!staff.canCollect) redirect('/dashboard')
+  // Cobradores y admins entran completo. El pagador de hoy entra solo a «Cobros» de hoy (marcar quién le pagó).
+  const payerOnly = !staff.canCollect
+  if (payerOnly && !(await isPayerToday('cevichao', staff.userId))) redirect('/dashboard')
 
   const { tab: rawTab, fecha } = await searchParams
-  const tab: TabId = TABS.some(t => t.id === rawTab) ? (rawTab as TabId) : 'cobros'
+  const tab: TabId = !payerOnly && TABS.some(t => t.id === rawTab) ? (rawTab as TabId) : 'cobros'
 
   const admin = createAdminClient()
   const today = todayDate()
   // Cobros de otro día (?fecha=): solo en la pestaña de cobros; las demás pestañas son siempre de hoy
-  const date = tab === 'cobros' ? pickDate(fecha, today) : today
+  const date = tab === 'cobros' && !payerOnly ? pickDate(fecha, today) : today
   const isToday = date === today
 
   const [{ data: orders }, { data: settings }, { data: oldUnpaid }] = await Promise.all([
@@ -116,7 +119,7 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
       </div>
 
       {/* Pestañas */}
-      <nav aria-label="Secciones de pagos" className="tabs-fade flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      {!payerOnly && <nav aria-label="Secciones de pagos" className="tabs-fade flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         {TABS.map(t => {
           const active = t.id === tab
           return (
@@ -139,12 +142,16 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
             </Link>
           )
         })}
-      </nav>
+      </nav>}
 
       {/* Cobros */}
       {tab === 'cobros' && (
         <>
-          <DayPicker basePath="/pagos" date={date} today={today} pendingDays={pendingDays} />
+          {payerOnly
+            ? <p className="text-sm rounded-xl border px-4 py-3" style={{ background: 'var(--card)', borderColor: 'var(--border)', color: 'var(--muted)' }}>
+                Hoy te pagan a ti. Marca a quien ya te pagó; lo demás lo maneja el administrador.
+              </p>
+            : <DayPicker basePath="/pagos" date={date} today={today} pendingDays={pendingDays} />}
 
           <div className="grid grid-cols-3 gap-3">
             {[
@@ -192,9 +199,11 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
                                 method={pendingClaims.get(`c:${o.id}`)!.method}
                                 proofUrl={proofUrls.get(pendingClaims.get(`c:${o.id}`)!.proof_path ?? '') ?? null} />
                             : <MarkPaidButton orderId={o.id} paid={o.paid} />}
-                        <ActionButton endpoint="/api/admin/delete-order" body={{ orderId: o.id }} variant="danger" confirmText="Sí, borrar">
-                          🗑
-                        </ActionButton>
+                        {!payerOnly && (
+                          <ActionButton endpoint="/api/admin/delete-order" body={{ orderId: o.id }} variant="danger" confirmText="Sí, borrar">
+                            🗑
+                          </ActionButton>
+                        )}
                       </div>
                     </li>
                   )

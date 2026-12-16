@@ -22,12 +22,13 @@ export default async function CevichochoLayout({ children }: { children: React.R
   // ¿Hoy me eligieron pagador y todavía no hay cuenta ni QR? Entonces se me avisa para que ponga la mía.
   const s = await loadChochoSettings()
   const [payerDate, payerId] = (s[CHOCHO_KEYS.payer] ?? '').split('|')
-  const needsAccount = payerDate === todayDate() && payerId === staff.userId && !s[CHOCHO_KEYS.info] && !s[CHOCHO_KEYS.qr]
+  const isPayerNow = payerDate === todayDate() && payerId === staff.userId
+  const needsAccount = isPayerNow && !s[CHOCHO_KEYS.info] && !s[CHOCHO_KEYS.qr]
 
   return (
     <div className="min-h-screen pb-20 sm:pb-0">
       <Navbar displayName={staff.displayName} brand={{ icon: '🥣', name: 'Cevichocho' }}
-        items={staff.canCollect ? [...NAV, PAGOS] : NAV} />
+        items={staff.canCollect || isPayerNow ? [...NAV, PAGOS] : NAV} />
       <AutoRefresh />
       {needsAccount && (
         <PayerAccountModal href="/cevichocho/mi-pedido#cuenta" hideOnPath="/cevichocho/mi-pedido"
