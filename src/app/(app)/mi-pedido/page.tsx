@@ -53,6 +53,8 @@ export default async function MiPedidoPage() {
     payerProfile = data
   }
   const hasPayInfo = !!(s.payment_info || s.payment_qr)
+  // La cuenta guardada es de quien pagó la última vez: solo vale si ya eligieron al pagador de HOY
+  const hasPayerToday = payerDate === today && !!payerId
   const claim = mustPay && myOrder
     ? (await loadClaims()).find(c => c.debt_id === `c:${myOrder.id}` && c.user_id === user!.id)
     : undefined
@@ -158,7 +160,13 @@ export default async function MiPedidoPage() {
       )}
 
       {/* Cómo pagar */}
-      {mustPay && (hasPayInfo || payerProfile) && (
+      {mustPay && !hasPayerToday && (
+        <div className="rounded-2xl p-5 border shadow-card" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <h2 className="font-bold text-xs tracking-wide mb-2" style={{ color: 'var(--muted)' }}>CÓMO PAGAR</h2>
+          <p className="text-sm">Todavía no se eligió quién paga hoy. Cuando lo elijan, aquí aparece a quién depositarle y su cuenta.</p>
+        </div>
+      )}
+      {mustPay && hasPayerToday && (hasPayInfo || payerProfile) && (
         <div className="rounded-2xl p-5 border shadow-card" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <h2 className="font-bold text-xs tracking-wide mb-3" style={{ color: 'var(--muted)' }}>CÓMO PAGAR</h2>
           {payerProfile && (
@@ -177,7 +185,7 @@ export default async function MiPedidoPage() {
       )}
 
       {/* Aviso de pago: comprobante (transferencia) o efectivo; un admin lo revisa */}
-      {mustPay && !isPayer && (
+      {mustPay && !isPayer && hasPayerToday && (
         <div className="rounded-2xl p-5 border shadow-card space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <div>
             <h2 className="font-bold text-xs tracking-wide" style={{ color: 'var(--muted)' }}>¿YA PAGASTE?</h2>

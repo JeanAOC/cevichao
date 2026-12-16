@@ -4,7 +4,10 @@
 -- Quién puede ver la auditoría: solo quien tenga profiles.can_audit = true (NO basta ser admin).
 
 alter table profiles add column if not exists can_audit boolean not null default false;
--- (Los usuarios no pueden editar su propio perfil salvo display_name: ver migrations/2026-11-12-pagos.sql)
+-- Los usuarios solo pueden editar su propio display_name (nunca is_admin, can_audit, etc.). Es lo mismo que hace
+-- migrations/2026-11-12-pagos.sql; se repite aquí para que el permiso de auditoría quede cerrado aunque aquella no se haya corrido.
+revoke update on profiles from authenticated, anon;
+grant update (display_name) on profiles to authenticated;
 
 -- Solo estas dos personas. Revisa el resultado: debe decir «2 rows»; si dice menos, el nombre no coincide exactamente.
 update profiles set can_audit = true where display_name in ('Jean Admin', 'Jeremy Muñoz');

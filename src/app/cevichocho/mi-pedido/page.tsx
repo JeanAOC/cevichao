@@ -110,7 +110,14 @@ export default async function ChochoMiPedidoPage() {
         </section>
       )}
 
-      {mustPay && (info || qr || payerProfile) && (
+      {/* La cuenta guardada es de quien pagó la última vez: solo vale si ya eligieron al pagador de HOY */}
+      {mustPay && !payerUserId && (
+        <div className="rounded-2xl p-5 border shadow-card" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <h2 className="font-bold text-xs tracking-wide mb-2" style={{ color: 'var(--muted)' }}>CÓMO PAGAR</h2>
+          <p className="text-sm">Todavía no se eligió quién paga hoy. Cuando lo elijan, aquí aparece a quién depositarle y su cuenta.</p>
+        </div>
+      )}
+      {mustPay && payerUserId && (info || qr || payerProfile) && (
         <div className="rounded-2xl p-5 border shadow-card" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <h2 className="font-bold text-xs tracking-wide mb-3" style={{ color: 'var(--muted)' }}>CÓMO PAGAR</h2>
           {payerProfile && (
@@ -128,7 +135,7 @@ export default async function ChochoMiPedidoPage() {
       )}
 
       {/* Aviso de pago: comprobante (transferencia) o efectivo; un admin lo revisa */}
-      {mustPay && mine && payerUserId !== staff?.userId && (
+      {mustPay && mine && payerUserId && payerUserId !== staff?.userId && (
         <div className="rounded-2xl p-5 border shadow-card space-y-3" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
           <div>
             <h2 className="font-bold text-xs tracking-wide" style={{ color: 'var(--muted)' }}>¿YA PAGASTE?</h2>
