@@ -23,24 +23,39 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
   const [paused, setPaused] = useState(false)  // pausa con el botón ⏸ / ▶
   const [hold, setHold] = useState(false)      // el dedo está presionando: pausa
   const [hidden, setHidden] = useState(false)  // la pestaña está en segundo plano: pausa
+  const [localFailed, setLocalFailed] = useState(false) // no hay archivo de video propio: se usa YouTube
+  const [muted, setMuted] = useState(false)             // el navegador no dejó sonar solo: botón para activar el sonido
+  const videoRef = useRef<HTMLVideoElement>(null)
   const pressedAt = useRef(0)
-  const lastNav = useRef(0)
+  const lockUntil = useRef(0) // hasta cuándo se ignoran nuevas órdenes de pasar de historia
+  const iRef = useRef(0)      // la historia actual, para leerla dentro de `go` sin depender de cuándo se renderizó
   const last = slides.length - 1
   const slide = slides[Math.min(i, last)]
+  useEffect(() => { iRef.current = i }, [i])
 
   /**
-   * Pasar de historia (d = 1 siguiente, -1 anterior). Nunca avanza dos seguidas: si llegan dos órdenes casi a la vez
-   * (un toque justo cuando termina la barra, o espacio + botón), se ignora la segunda. `from` = la historia que la pidió:
-   * si ya se cambió de historia, el aviso atrasado de una barra vieja no hace nada.
+   * Pasar de historia (d = 1 siguiente, -1 anterior). Nunca avanza dos seguidas: tras cada cambio se ignoran las órdenes
+   * que lleguen enseguida (un toque justo cuando termina la barra, espacio + botón, un doble toque). Si la que llega es
+   * el cierre con fuegos artificiales, se le da casi un segundo para que se vea y no se pueda saltar de un toque doble.
+   * `from` = la historia que la pidió: si ya se cambió de historia, el aviso atrasado de una barra vieja no hace nada.
    */
   const go = useCallback((d: 1 | -1, from?: number) => {
     const now = Date.now()
-    if (now - lastNav.current < 250) return
-    lastNav.current = now
+    if (now < lockUntil.current) return
+    const target = Math.max(0, Math.min(iRef.current + d, last))
+    lockUntil.current = now + (slides[target]?.final ? 900 : 250)
     setI(n => (from !== undefined && n !== from ? n : Math.max(0, Math.min(n + d, last))))
-  }, [last])
+  }, [last, slides])
   const next = useCallback(() => go(1), [go])
   const prev = useCallback(() => go(-1), [go])
+
+  // Video propio: si el navegador no deja sonar solo, arranca sin sonido y se ofrece el botón «Activar sonido»
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    v.volume = 1 // volumen al máximo
+    v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}) })
+  }, [slide.id, localFailed])
 
   useEffect(() => {
     const onVis = () => setHidden(document.hidden)
@@ -85,8 +100,8 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
         <div className="flex gap-1.5" aria-hidden>
           {slides.map((s, n) => (
             <div key={s.id} className="h-1 flex-1 rounded-full overflow-hidden" style={{ background: 'rgb(255 255 255 / 0.18)' }}>
-              {n === i && n < last
-                // La barra de la historia actual se va llenando; al terminar pasa a la siguiente
+              {n === i && n < last && !s.final
+                // La barra de la historia actual se va llenando; al terminar pasa a la siguiente (el cierre se queda hasta que se toque)
                 ? <div key={`fill-${s.id}`} className="rw-fill h-full w-full origin-left rounded-full"
                     onAnimationEnd={() => go(1, n)}
                     style={{ background: glow, animation: `rw-bar ${readTime(s)}ms linear forwards`, animationPlayState: paused || hold || hidden ? 'paused' : 'running' }} />
@@ -99,7 +114,7 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
           <p className="text-sm font-bold" style={{ color: 'var(--muted)' }}>Tu {year} en Pedidos</p>
           <div className="flex items-center -mr-2">
             {/* Pausa / reanudar el avance automático (no tiene sentido en la última ni con «reducir movimiento») */}
-            {i < last && (
+            {i < last && !slide.final && (
               <button type="button" onClick={() => setPaused(p => !p)} aria-pressed={paused}
                 aria-label={paused ? 'Reanudar' : 'Pausar'}
                 className="w-11 h-11 flex items-center justify-center rounded-full text-base [@media(prefers-reduced-motion:reduce)]:hidden"
@@ -122,7 +137,7 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
       <div className="relative z-10 flex-1 min-h-0 overflow-y-auto flex">
         <div key={slide.id} className="rw-slide m-auto flex flex-col items-center text-center px-7 py-3 max-w-xl w-full"
           style={{ gap: 'clamp(0.4rem, 1.7dvh, 0.9rem)' }}>
-          {slide.emoji && <div className="leading-none [@media(max-height:430px)]:hidden" style={{ fontSize: 'clamp(2.75rem, 11dvh, 6rem)' }} aria-hidden>{slide.emoji}</div>}
+          {slide.emoji && <div className={`leading-none [@media(max-height:430px)]:hidden${slide.video ? ' [@media(max-height:760px)]:hidden' : ''}`} style={{ fontSize: 'clamp(2.75rem, 11dvh, 6rem)' }} aria-hidden>{slide.emoji}</div>}
           {slide.kicker && <p className="font-semibold" style={{ color: 'var(--muted)', fontSize: 'clamp(0.875rem, 2.4dvh, 1.125rem)' }}>{slide.kicker}</p>}
           {slide.big && (
             <h1 className="font-display font-extrabold leading-[1.05] text-balance"
@@ -146,7 +161,33 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
               ))}
             </ul>
           )}
-          {slide.final && (
+          {/* Video de YouTube: arranca solo al llegar a la historia (el toque para llegar permite el sonido).
+              Al salir de la historia se quita, así que el sonido se corta. */}
+          {(slide.video || slide.videoSrc) && (
+            <div className="relative rounded-2xl overflow-hidden border" style={{ width: 'min(100%, 34rem, calc(28dvh * 1.7778))', aspectRatio: '16 / 9', borderColor: 'rgb(255 255 255 / 0.14)', background: '#000' }}>
+              {slide.videoSrc && !localFailed ? (
+                <>
+                  <video ref={videoRef} src={slide.videoSrc} autoPlay loop playsInline preload="auto"
+                    className="w-full h-full block object-contain"
+                    onError={() => setLocalFailed(true)} // no existe el archivo: se usa YouTube
+                    onPlay={e => setMuted(e.currentTarget.muted)} />
+                  {muted && (
+                    <button type="button" onClick={() => { const v = videoRef.current; if (v) { v.muted = false; setMuted(false); void v.play() } }}
+                      className="absolute bottom-2 right-2 px-3 min-h-9 rounded-full text-sm font-bold"
+                      style={{ background: 'rgb(0 0 0 / 0.65)', color: '#fff' }}>🔊 Activar sonido</button>
+                  )}
+                </>
+              ) : slide.video ? (
+                <iframe
+                  src={`https://www.youtube.com/embed/${slide.video}?autoplay=1&loop=1&playlist=${slide.video}&rel=0&playsinline=1`}
+                  title="El baile del troleo"
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  className="w-full h-full block" />
+              ) : null}
+            </div>
+          )}
+          {(slide.final || slide.video) && (
             <Link href="/inicio" className="px-6 min-h-12 inline-flex items-center rounded-xl font-bold"
               style={{ background: 'var(--primary)', color: 'var(--primary-fg)', marginTop: 'clamp(0.2rem, 1.5dvh, 1rem)' }}>
               Volver al inicio
@@ -156,15 +197,13 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
       </div>
 
       {/* Ayuda para pasar */}
-      {!slide.final && (
-        <div className="relative z-10 flex items-center justify-between px-4 pb-5">
-          <button type="button" onClick={prev} disabled={i === 0} aria-label="Anterior"
-            className="w-12 h-12 rounded-full text-xl disabled:opacity-25" style={{ background: 'rgb(255 255 255 / 0.08)', color: 'var(--text)' }}>‹</button>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>Toca para seguir · {i + 1} de {slides.length}</p>
-          <button type="button" onClick={next} aria-label="Siguiente"
-            className="w-12 h-12 rounded-full text-xl" style={{ background: 'rgb(255 255 255 / 0.08)', color: 'var(--text)' }}>›</button>
-        </div>
-      )}
+      <div className="relative z-10 flex items-center justify-between px-4 pb-5">
+        <button type="button" onClick={prev} disabled={i === 0} aria-label="Anterior"
+          className="w-12 h-12 rounded-full text-xl disabled:opacity-25" style={{ background: 'rgb(255 255 255 / 0.08)', color: 'var(--text)' }}>‹</button>
+        <p className="text-xs" style={{ color: 'var(--muted)' }}>{i < last ? 'Toca para seguir' : 'Fin'} · {i + 1} de {slides.length}</p>
+        <button type="button" onClick={next} disabled={i === last} aria-label="Siguiente"
+          className="w-12 h-12 rounded-full text-xl disabled:opacity-25" style={{ background: 'rgb(255 255 255 / 0.08)', color: 'var(--text)' }}>›</button>
+      </div>
     </div>
   )
 }

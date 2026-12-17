@@ -21,9 +21,18 @@ export interface Slide {
   text?: string
   list?: { label: string; value?: string }[]
   tone: 'gold' | 'pink' | 'teal' | 'blue' | 'violet'
-  /** Última historia: fuegos artificiales y botón para volver */
+  /** Historia de cierre: fuegos artificiales y botón para volver (no avanza sola; ahí se queda hasta que se toque) */
   final?: boolean
+  /** Id de un video de YouTube que se reproduce solo dentro de la historia (es la última) */
+  video?: string
+  /** Archivo de video propio (en `public/`), preferido sobre YouTube; si no existe, se usa YouTube */
+  videoSrc?: string
 }
+
+/** «El baile del troleo»: el mismo video del enlace «¿Olvidaste tu contraseña?» del login. */
+export const TROLL_VIDEO = 'BtLSaxRnIhc'
+/** Si pones tu propio archivo en `public/baile.mp4`, se usa ese en lugar del de YouTube (no hace falta tocar nada más). */
+export const TROLL_VIDEO_FILE = '/baile.mp4'
 
 /** El año que se resume: durante enero es el que acaba de terminar; el resto del año, el actual. */
 export function rewindYear(date = todayDate()): number {
@@ -319,5 +328,7 @@ export async function buildRewind(userId: string, displayName: string, year: num
   }
 
   add({ id: 'final', tone: 'gold', emoji: '🎆', kicker: 'Gracias por pedir con el equipo', big: `¡Feliz ${year + 1}!`, text: 'Que el próximo año sea todavía mejor.', final: true })
+  // Sorpresa: al tocar «siguiente» desde el cierre llega el baile del troleo
+  add({ id: 'baile', tone: 'pink', emoji: '🕺', kicker: 'Una última sorpresa', big: '¡A bailar!', video: TROLL_VIDEO, videoSrc: TROLL_VIDEO_FILE })
   return slides
 }
