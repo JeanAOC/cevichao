@@ -47,7 +47,7 @@ export default function ReviewControls({ debtId, method, proofUrl, who, compact 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        {!compact && <span className="chip chip-info">{method === 'cash' ? '💵 Dice que pagó en efectivo' : '🏦 Subió un comprobante'}</span>}
+        {!compact && <span className="chip chip-info">{method === 'cash' ? '💵 Pago en efectivo: por revisar' : '🏦 Comprobante: por revisar'}</span>}
         <button type="button" onClick={open} className={`${btn} border-2`} style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}>
           Revisar comprobante
         </button>
@@ -63,7 +63,7 @@ export default function ReviewControls({ debtId, method, proofUrl, who, compact 
               <>
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-extrabold text-lg">
-                    {method === 'cash' ? `💵 ${who} dice que pagó en efectivo` : `🏦 Comprobante de ${who}`}
+                    {method === 'cash' ? `💵 Pago en efectivo de ${who}` : `🏦 Comprobante de ${who}`}
                   </h3>
                   <button type="button" onClick={() => setView(null)} aria-label="Cerrar" className="w-9 h-9 rounded-lg text-lg shrink-0" style={{ color: 'var(--muted)' }}>✕</button>
                 </div>

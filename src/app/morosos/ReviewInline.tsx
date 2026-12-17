@@ -29,7 +29,7 @@ export default function ReviewInline({ debtId, method, proofUrl, who }: {
   return (
     <div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--primary)', background: 'color-mix(in srgb, var(--primary) 6%, var(--card))' }}>
       <p className="text-sm font-bold">
-        {method === 'cash' ? `💵 ${who} dice que pagó en efectivo` : `🏦 ${who} subió un comprobante`}
+        {method === 'cash' ? `💵 Pago en efectivo de ${who}: por revisar` : `🏦 Comprobante de ${who}: por revisar`}
       </p>
       {proofUrl && (
         <a href={proofUrl} target="_blank" rel="noreferrer" className="inline-block">

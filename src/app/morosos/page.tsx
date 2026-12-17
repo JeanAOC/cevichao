@@ -168,7 +168,7 @@ export default async function MorososPage() {
                               ? (staff.isAdmin
                                 ? <ReviewInline debtId={d.id} method={pending.method} who={d.name}
                                     proofUrl={pending.proof_path ? proofUrls.get(pending.proof_path) ?? null : null} />
-                                : <span className="chip chip-info">⏳ Dice que ya pagó: por revisar</span>)
+                                : <span className="chip chip-info">⏳ {pending.method === 'cash' ? 'Pago en efectivo' : 'Comprobante'}: por revisar</span>)
                               : undefined} />
                         )
                       })}
