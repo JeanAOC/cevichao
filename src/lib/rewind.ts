@@ -25,10 +25,16 @@ export interface Slide {
   final?: boolean
 }
 
-/** El año que se resume: hasta el 5 de enero es el que acaba de terminar; el resto del año, el actual. */
+/** El año que se resume: durante enero es el que acaba de terminar; el resto del año, el actual. */
 export function rewindYear(date = todayDate()): number {
   const year = Number(date.slice(0, 4))
-  return date.slice(5) <= '01-05' ? year - 1 : year
+  return date.slice(5) <= '01-31' ? year - 1 : year
+}
+
+/** ¿Se muestra la entrada al resumen en /inicio? Del 1 de diciembre al 31 de enero (después ya sería «el resumen» de un año casi vacío). */
+export function rewindOpen(date = todayDate()): boolean {
+  const md = date.slice(5)
+  return md >= '12-01' || md <= '01-31'
 }
 
 const TZ = 'America/Guayaquil'
