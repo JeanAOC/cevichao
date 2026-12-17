@@ -188,9 +188,12 @@
   --info-bg: #dfe3f5; --info-fg: #1d2a5b; --info-bd: #b6bfe6;
 }
 /* El login de Año Nuevo es siempre de noche (`.ny-night`), aunque la app esté en claro: los fuegos solo lucen sobre fondo oscuro */
-:root[data-newyear] .ny-night { color-scheme: dark; background: var(--bg); color: var(--text); }
+/* «Tu año en Pedidos» (/rewind) también es siempre de noche (`.rw-night`), esté o no el modo Año Nuevo */
+:root[data-newyear] .ny-night, .rw-night { color-scheme: dark; background: var(--bg); color: var(--text); }
+.rw-night { --fall: url(/newyear-confetti.svg); }
 :root[data-newyear][data-theme="dark"],
-:root[data-newyear] .ny-night {
+:root[data-newyear] .ny-night,
+.rw-night {
   --bg: #090d1f;
   --card: #121935;
   --border: #283158;
@@ -228,7 +231,7 @@
 }
 
 /* Confeti del login: el fondo de noche tapa el de la página, así que se dibuja aquí dentro (mismo mosaico y caída) */
-:root[data-newyear] .ny-night::before {
+:root[data-newyear] .ny-night::before, .rw-night::before {
   content: ''; position: absolute; top: -320px; left: 0; right: 0; bottom: 0;
   pointer-events: none;
   background-image: var(--fall), var(--fall);
@@ -238,10 +241,24 @@
   will-change: transform;
 }
 @media (max-width: 639px) {
-  :root[data-newyear] .ny-night::before { background-image: var(--fall); background-size: 320px 320px; background-position: 0 0; }
+  :root[data-newyear] .ny-night::before, .rw-night::before { background-image: var(--fall); background-size: 320px 320px; background-position: 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-newyear] .ny-night::before { animation: snow-fall-sm 30s linear infinite; }
+  :root[data-newyear] .ny-night::before, .rw-night::before { animation: snow-fall-sm 30s linear infinite; }
+}
+
+/* Historias de «Tu año en Pedidos»: cada una entra con un pequeño rebote */
+@keyframes rw-pop { from { opacity: 0; transform: translateY(14px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes rw-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rw-slide > * { animation: rw-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.rw-slide > *:nth-child(2) { animation-delay: 0.08s; }
+.rw-slide > *:nth-child(3) { animation-delay: 0.16s; }
+.rw-slide > *:nth-child(4) { animation-delay: 0.24s; }
+.rw-slide > *:nth-child(5) { animation-delay: 0.32s; }
+@media (prefers-reduced-motion: reduce) {
+  .rw-slide > * { animation: none; }
+  /* Sin movimiento no avanza sola (la barra queda llena y se pasa tocando) */
+  .rw-fill { animation: none !important; transform: scaleX(1); }
 }
 
 /* Texto que solo se ve en Año Nuevo (por ejemplo el saludo de /inicio) */
@@ -251,7 +268,7 @@
 /* Fuegos artificiales (components/Fireworks.tsx): solo en Año Nuevo y sin «reducir movimiento» */
 .ny-fw { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-newyear] .ny-fw { display: block; }
+  :root[data-newyear] .ny-fw, .ny-fw-always { display: block; } /* .ny-fw-always: también fuera de temporada (en /rewind) */
 }
 /* (La animación de los fuegos la dibuja el propio componente en un canvas.) */
 

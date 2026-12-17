@@ -6,6 +6,7 @@ import { loadMenu } from '@/lib/menu-server'
 import { labelOf } from '@/lib/menu'
 import { todayDate } from '@/lib/date'
 import { newYearNumber } from '@/lib/newyear'
+import { rewindYear } from '@/lib/rewind'
 
 export const revalidate = 0
 
@@ -93,6 +94,15 @@ export default async function InicioPage() {
           🎉 ¡Feliz {newYearNumber(today)}! Que sea un año lleno de alegría y buenos momentos 🥂
         </p>
       </div>
+
+      {/* Solo en Año Nuevo (ver .ny-only en globals.css): el resumen del año */}
+      <Link href="/rewind" className="ny-only press relative overflow-hidden rounded-3xl p-5 shadow-card"
+        style={{ background: 'linear-gradient(120deg, #1d2a5b, #a3124a)', color: '#fffdf6' }}>
+        <span className="absolute -right-2 -top-3 text-8xl leading-none opacity-25 -rotate-12 select-none" aria-hidden>🎆</span>
+        <span className="relative block text-sm font-semibold opacity-90">Ya está listo</span>
+        <span className="relative block text-2xl sm:text-3xl font-extrabold font-display">Tu {rewindYear(today)} en Pedidos →</span>
+        <span className="relative block text-sm opacity-90 mt-0.5">Tus números, tu plato favorito y lo mejor del equipo</span>
+      </Link>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {modules.map(m => (

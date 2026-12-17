@@ -201,13 +201,14 @@ interface Paper {
   age: number; life: number
 }
 
-export default function Fireworks() {
+/** `always`: también fuera de temporada (por ejemplo en «Tu año en Pedidos»). `yearFirst`: el primer fuego escribe el año. */
+export default function Fireworks({ always = false, yearFirst = true }: { always?: boolean; yearFirst?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    // Solo en modo Año Nuevo y si la persona no pidió «reducir movimiento»
-    if (!document.documentElement.hasAttribute('data-newyear')) return
+    // Solo en modo Año Nuevo (o si se pide siempre) y si la persona no pidió «reducir movimiento»
+    if (!always && !document.documentElement.hasAttribute('data-newyear')) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const el = wrap.current, cv = canvas.current
     const ctx = cv?.getContext('2d')
@@ -237,7 +238,7 @@ export default function Fireworks() {
     let last = performance.now()
     let raf = 0
 
-    let first = true // el primer fuego de cada carga o recarga siempre escribe el año
+    let first = yearFirst // el primer fuego de cada carga o recarga escribe el año
     const launch = () => {
       const shape: Shape = first || Math.random() < YEAR_CHANCE ? 'year' : pick(SHAPES)
       first = false
@@ -400,10 +401,10 @@ export default function Fireworks() {
     raf = requestAnimationFrame(frame)
 
     return () => { cancelAnimationFrame(raf); ro.disconnect() }
-  }, [])
+  }, [always, yearFirst])
 
   return (
-    <div ref={wrap} className="ny-fw absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
+    <div ref={wrap} className={`ny-fw${always ? ' ny-fw-always' : ''} absolute inset-0 overflow-hidden pointer-events-none`} aria-hidden>
       <canvas ref={canvas} className="absolute inset-0 w-full h-full" />
     </div>
   )
