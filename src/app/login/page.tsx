@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import AppLogo from '@/components/AppLogo'
+import Fireworks from '@/components/Fireworks'
+import { newYearNumber } from '@/lib/newyear'
 
 /** Supabase responde en inglés: se traducen los errores más comunes. */
 function friendlyError(message: string): string {
@@ -67,21 +69,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="ny-night relative overflow-hidden min-h-dvh flex flex-col">
+      {/* Solo en Año Nuevo: fuegos artificiales detrás del login */}
+      <Fireworks />
       {/* Toldo a todo el ancho: la entrada al «puesto» */}
-      <div className="relative h-5 shrink-0" style={{ background: 'var(--accent)' }}>
+      <div className="relative z-10 h-5 shrink-0" style={{ background: 'var(--accent)' }}>
         <div className="awning absolute left-0 right-0 top-full" aria-hidden />
       </div>
 
       {/* Todo se escala con la altura de la pantalla (dvh) para que el login quepa sin deslizar, sea cual sea el tamaño.
           Solo en pantallas muy bajas (celular de lado, teclado abierto) se desliza, y es lo normal. */}
-      <div className="flex-1 flex items-center justify-center px-4" style={{ paddingTop: 'clamp(0.5rem, 3dvh, 2rem)', paddingBottom: '1rem' }}>
+      <div className="relative z-10 flex-1 flex items-center justify-center px-4" style={{ paddingTop: 'clamp(0.5rem, 3dvh, 2rem)', paddingBottom: '1rem' }}>
         {/* Celular de lado (muy bajo): logo a la izquierda y formulario a la derecha */}
         <div className="w-full max-w-sm [@media(max-height:500px)]:max-w-2xl [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:gap-8">
           <div className="text-center [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:mb-0!" style={{ marginBottom: 'clamp(0.5rem, 2.5dvh, 1.5rem)' }}>
             <AppLogo className="mx-auto" style={{ width: 'clamp(3.5rem, 13dvh, 7rem)', height: 'clamp(3.5rem, 13dvh, 7rem)' }} />
             <h1 className="font-extrabold leading-tight" style={{ color: 'var(--primary)', fontSize: 'clamp(1.75rem, 5.5dvh, 2.25rem)' }}>Pedidos</h1>
             <p className="text-sm [@media(max-height:600px)]:hidden [@media(max-height:500px)]:block" style={{ color: 'var(--muted)' }}>Cevichao y cumpleaños del equipo</p>
+            <p className="ny-only text-sm font-bold font-display mt-1" style={{ color: 'var(--accent)' }}>🎉 ¡Feliz {newYearNumber()}!</p>
           </div>
 
           <div className="rounded-2xl border shadow-card [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:min-w-0" style={{ background: 'var(--card)', borderColor: 'var(--border)', padding: 'clamp(1rem, 3dvh, 1.5rem)' }}>

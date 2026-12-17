@@ -166,8 +166,101 @@
   }
 }
 
-/* Nieve: dos capas de copos que caen despacio, encima de todo pero sin bloquear clics */
-:root[data-xmas] body::after {
+/*
+  Modo Año Nuevo (atributo data-newyear en <html>; 1 – 5 ene desde las 00:00, o con ?ny=1 para verlo antes).
+  Medianoche + champaña + dorado + frambuesa. Reemplaza al navideño; el toldo pasa a frambuesa y dorado.
+*/
+:root[data-newyear] {
+  --bg: #faf6ea;
+  --card: #fffdf6;
+  --border: #e6dcc0;
+  --text: #1b1f3a;
+  --muted: #565b76;
+  --primary: #1d2a5b;
+  --primary-fg: #fffdf6;
+  --accent: #a3124a;
+  --accent-fg: #ffffff;
+  --sun: #d4a017;
+  --sun-fg: #2b2100;
+  --ring: #1d2a5b;
+  --awning-2: #f2cf66;
+  --field: #fbf7ea;
+  --info-bg: #dfe3f5; --info-fg: #1d2a5b; --info-bd: #b6bfe6;
+}
+/* El login de Año Nuevo es siempre de noche (`.ny-night`), aunque la app esté en claro: los fuegos solo lucen sobre fondo oscuro */
+:root[data-newyear] .ny-night { color-scheme: dark; background: var(--bg); color: var(--text); }
+:root[data-newyear][data-theme="dark"],
+:root[data-newyear] .ny-night {
+  --bg: #090d1f;
+  --card: #121935;
+  --border: #283158;
+  --text: #f6f1e3;
+  --muted: #a9b0cf;
+  --primary: #f4c95d;
+  --primary-fg: #1b1400;
+  --accent: #ff8fb8;
+  --accent-fg: #2b0614;
+  --sun: #ffd166;
+  --ring: #f4c95d;
+  --awning-2: #f4c95d;
+  --field: #161e40;
+  --field-bd: #5d6a9b;
+  --info-bg: rgb(244 201 93 / 0.15); --info-fg: #ffe08f; --info-bd: rgb(244 201 93 / 0.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-newyear]:not([data-theme="light"]) {
+    --bg: #090d1f;
+    --card: #121935;
+    --border: #283158;
+    --text: #f6f1e3;
+    --muted: #a9b0cf;
+    --primary: #f4c95d;
+    --primary-fg: #1b1400;
+    --accent: #ff8fb8;
+    --accent-fg: #2b0614;
+    --sun: #ffd166;
+    --ring: #f4c95d;
+    --awning-2: #f4c95d;
+    --field: #161e40;
+    --field-bd: #5d6a9b;
+    --info-bg: rgb(244 201 93 / 0.15); --info-fg: #ffe08f; --info-bd: rgb(244 201 93 / 0.35);
+  }
+}
+
+/* Confeti del login: el fondo de noche tapa el de la página, así que se dibuja aquí dentro (mismo mosaico y caída) */
+:root[data-newyear] .ny-night::before {
+  content: ''; position: absolute; top: -320px; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  background-image: var(--fall), var(--fall);
+  background-size: 320px 320px, 160px 160px;
+  background-position: 0 0, 80px 40px;
+  opacity: 0.4; /* más suave que en el resto de la app: aquí también hay cañones de confeti y fuegos */
+  will-change: transform;
+}
+@media (max-width: 639px) {
+  :root[data-newyear] .ny-night::before { background-image: var(--fall); background-size: 320px 320px; background-position: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-newyear] .ny-night::before { animation: snow-fall-sm 30s linear infinite; }
+}
+
+/* Texto que solo se ve en Año Nuevo (por ejemplo el saludo de /inicio) */
+.ny-only { display: none; }
+:root[data-newyear] .ny-only { display: block; }
+
+/* Fuegos artificiales (components/Fireworks.tsx): solo en Año Nuevo y sin «reducir movimiento» */
+.ny-fw { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-newyear] .ny-fw { display: block; }
+}
+/* (La animación de los fuegos la dibuja el propio componente en un canvas.) */
+
+/* Lo que cae por la pantalla: copos en Navidad, confeti en Año Nuevo (mismo mecanismo) */
+:root[data-xmas] { --fall: url(/xmas-snow.svg); }
+:root[data-newyear] { --fall: url(/newyear-confetti.svg); }
+
+/* Nieve / confeti: dos capas que caen despacio, encima de todo pero sin bloquear clics */
+:root:is([data-xmas], [data-newyear]) body::after {
   content: '';
   position: fixed;
   /* Más alto que la pantalla (un mosaico de 640 px): se desliza con transform, que lo hace la GPU.
@@ -175,15 +268,15 @@
   top: -640px; left: 0; right: 0; bottom: 0;
   z-index: -1; /* detrás del contenido: no tapa textos ni botones */
   pointer-events: none;
-  /* Copos de nieve azul claro (public/xmas-snow.svg); la 2.ª capa mide la mitad, así el bucle encaja */
-  background-image: url(/xmas-snow.svg), url(/xmas-snow.svg);
+  /* Copos (public/xmas-snow.svg) o confeti (public/newyear-confetti.svg); la 2.ª capa mide la mitad, así el bucle encaja */
+  background-image: var(--fall), var(--fall);
   background-size: 640px 640px, 320px 320px;
   background-position: 0 0, 160px 80px;
   opacity: 0.8;
   will-change: transform;
 }
 /* Dentro de la app (hay barra con toldo): copos más chicos y suaves (mosaico de 320 px) */
-:root[data-xmas] body:has(.awning)::after {
+:root:is([data-xmas], [data-newyear]) body:has(.awning)::after {
   top: -320px;
   background-size: 320px 320px, 160px 160px;
   background-position: 0 0, 80px 40px;
@@ -191,12 +284,12 @@
 }
 /* Celulares: una sola capa (menos trabajo para la GPU) */
 @media (max-width: 639px) {
-  :root[data-xmas] body::after { background-image: url(/xmas-snow.svg); background-size: 640px 640px; background-position: 0 0; }
-  :root[data-xmas] body:has(.awning)::after { background-size: 320px 320px; }
+  :root:is([data-xmas], [data-newyear]) body::after { background-image: var(--fall); background-size: 640px 640px; background-position: 0 0; }
+  :root:is([data-xmas], [data-newyear]) body:has(.awning)::after { background-size: 320px 320px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-xmas] body::after { animation: snow-fall 60s linear infinite; }
-  :root[data-xmas] body:has(.awning)::after { animation: snow-fall-sm 30s linear infinite; }
+  :root:is([data-xmas], [data-newyear]) body::after { animation: snow-fall 60s linear infinite; }
+  :root:is([data-xmas], [data-newyear]) body:has(.awning)::after { animation: snow-fall-sm 30s linear infinite; }
 }
 @keyframes snow-fall { to { transform: translate3d(0, 640px, 0); } }
 @keyframes snow-fall-sm { to { transform: translate3d(0, 320px, 0); } }

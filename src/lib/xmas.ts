@@ -1,6 +1,6 @@
 import { todayDate } from '@/lib/date'
 
-/** Temporada navideña: del 24 de noviembre al 31 de diciembre (en enero se apaga sola). */
+/** Temporada navideña: del 24 de noviembre al 31 de diciembre (el 1 de enero a las 00:00 entra el modo Año Nuevo; ver newyear.ts). */
 export function inXmasSeason(date = todayDate()): boolean {
   const md = date.slice(5) // MM-DD
   return md >= '11-24'

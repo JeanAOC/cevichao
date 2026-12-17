@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { loadMenu } from '@/lib/menu-server'
 import { labelOf } from '@/lib/menu'
 import { todayDate } from '@/lib/date'
+import { newYearNumber } from '@/lib/newyear'
 
 export const revalidate = 0
 
@@ -87,6 +88,10 @@ export default async function InicioPage() {
           ¡Hola{firstName ? `, ${firstName}` : ''}!
         </h1>
         <p className="mt-2 text-lg" style={{ color: 'var(--muted)' }}>¿Qué vamos a hacer hoy?</p>
+        {/* Solo se ve en Año Nuevo (ver .ny-only en globals.css) */}
+        <p className="ny-only mt-3 text-lg font-bold font-display" style={{ color: 'var(--accent)' }}>
+          🎉 ¡Feliz {newYearNumber(today)}! Que sea un año lleno de alegría y buenos momentos 🥂
+        </p>
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
