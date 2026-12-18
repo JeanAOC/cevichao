@@ -187,12 +187,6 @@ export default function RewindStories({ slides, year }: { slides: Slide[]; year:
               ) : null}
             </div>
           )}
-          {(slide.final || slide.video) && (
-            <Link href="/inicio" className="px-6 min-h-12 inline-flex items-center rounded-xl font-bold"
-              style={{ background: 'var(--primary)', color: 'var(--primary-fg)', marginTop: 'clamp(0.2rem, 1.5dvh, 1rem)' }}>
-              Volver al inicio
-            </Link>
-          )}
         </div>
       </div>
 
