@@ -6,8 +6,9 @@ import { computeSummary, isExcluded, orderText, round2, sodaShares, type EventOr
 import { parseAccount } from '@/lib/payment'
 import { ensureEveryoneInEvent, loadEventMenu, loadSodas } from '@/lib/cumple-server'
 import { PALMERAS_NAME } from '@/lib/palmeras'
-import { loadClaims } from '@/lib/claims'
+import { loadClaims, signedProofUrls } from '@/lib/claims'
 import ClaimButton from '@/app/morosos/ClaimButton'
+import ReviewControls from '@/app/morosos/ReviewControls'
 import SodaEditor from '../SodaEditor'
 import { money } from '@/lib/menu'
 import type { NavItem } from '@/components/Navbar'
@@ -200,7 +201,13 @@ export default async function EventPage({ params, searchParams }: {
   ) : null
 
   // «Ya pagué»: comprobante (transferencia) o aviso de efectivo; un admin lo revisa. Sirve con el evento abierto o cerrado.
-  const myClaim = me ? (await loadClaims()).find(c => c.debt_id === `e:${me.id}` && c.user_id === staff.userId) : undefined
+  const allClaims = await loadClaims()
+  const myClaim = me ? allClaims.find(c => c.debt_id === `e:${me.id}` && c.user_id === staff.userId) : undefined
+  // Avisos por revisar de este evento (se ven en Pagos; solo un admin los revisa y ve la foto)
+  const pendingClaims = new Map(allClaims.filter(c => c.status === 'pending' && c.debt_id.startsWith('e:')).map(c => [c.debt_id, c]))
+  const proofUrls = staff.isAdmin && tab === 'pagos'
+    ? await signedProofUrls([...pendingClaims.values()].map(c => c.proof_path).filter((p): p is string => !!p))
+    : new Map<string, string>()
   const claimCard = me && !me.is_birthday && !me.isPayer && !me.paidNow && me.balance > 0 ? (
     <Card title="¿Ya pagaste?" hint="Avisa para que lo confirmen: sube el comprobante de la transferencia o di que pagaste en efectivo.">
       <ClaimButton debtId={`e:${me.id}`} claim={myClaim ? { status: myClaim.status, method: myClaim.method, note: myClaim.note } : undefined} />
@@ -446,11 +453,24 @@ export default async function EventPage({ params, searchParams }: {
                       <p className="font-bold leading-tight flex flex-wrap items-center gap-1.5">{l.name} <Chips l={l} /></p>
                       <p className="text-sm font-extrabold font-display" style={{ color: 'var(--accent)' }}>{l.is_birthday ? '—' : money(l.total)}</p>
                     </div>
-                    {!l.is_birthday && !l.isPayer && (
-                      <ActionButton endpoint={MANAGE} body={{ action: 'setPaid', orderId: l.id, paid: !l.paid }} variant={l.paid ? 'success' : 'ghost'}>
-                        {l.paid ? '✓ Pagado' : 'Marcar pagado'}
-                      </ActionButton>
-                    )}
+                    {!l.is_birthday && !l.isPayer && (() => {
+                      const claim = l.paid ? undefined : pendingClaims.get(`e:${l.id}`)
+                      return (
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {/* Avisó que pagó: un admin lo revisa; los demás ven que está por revisar */}
+                          {claim && !staff.isAdmin && (
+                            <span className="chip chip-info chip-sm">{claim.method === 'cash' ? '💵 Efectivo: por revisar' : '🏦 Comprobante: por revisar'}</span>
+                          )}
+                          {claim && staff.isAdmin && (
+                            <ReviewControls compact debtId={`e:${l.id}`} who={l.name} method={claim.method}
+                              proofUrl={proofUrls.get(claim.proof_path ?? '') ?? null} />
+                          )}
+                          <ActionButton endpoint={MANAGE} body={{ action: 'setPaid', orderId: l.id, paid: !l.paid }} variant={l.paid ? 'success' : 'ghost'}>
+                            {l.paid ? '✓ Pagado' : 'Marcar pagado'}
+                          </ActionButton>
+                        </div>
+                      )
+                    })()}
                   </li>
                 ))}
               </ul>
