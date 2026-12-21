@@ -4,7 +4,8 @@ import { getStaff } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { computeSummary, isExcluded, orderText, round2, sodaShares, type EventOrderRow, type EventRow, type Line } from '@/lib/cumple'
 import { parseAccount } from '@/lib/payment'
-import { ensureEveryoneInEvent, loadSodas } from '@/lib/cumple-server'
+import { ensureEveryoneInEvent, loadEventMenu, loadSodas } from '@/lib/cumple-server'
+import { PALMERAS_NAME } from '@/lib/palmeras'
 import SodaEditor from '../SodaEditor'
 import { money } from '@/lib/menu'
 import type { NavItem } from '@/components/Navbar'
@@ -81,6 +82,8 @@ export default async function EventPage({ params, searchParams }: {
 
   // Gaseosas compartidas: se pagan solo entre quienes las toman (las maneja el organizador)
   const sodas = await loadSodas(id)
+  // ¿Este evento pide con la carta de un restaurante? (hoy solo Las Palmeras, y solo donde el organizador lo activó)
+  const menuOn = (await loadEventMenu(id)) !== null
   const summary = computeSummary(rows, Number(event.iva_rate), event.payer_order_id, sodaShares(sodas, rows))
   const me = summary.lines.find(l => l.user_id === staff.userId)
   // Mi fila aunque haya elegido «No participo» (en ese caso no está en el resumen)
@@ -236,7 +239,7 @@ export default async function EventPage({ params, searchParams }: {
       {/* ───────── Mi pedido ───────── */}
       {tab === 'pedido' && (
         <>
-          <Card title="Mi pedido" hint={closed ? 'Este evento está cerrado: ya no se pueden hacer cambios.' : 'Pon lo que vas a pedir y cuánto cuesta.'}>
+          <Card title="Mi pedido" hint={closed ? 'Este evento está cerrado: ya no se pueden hacer cambios.' : menuOn ? `Elige tus platos del menú de ${PALMERAS_NAME}.` : 'Pon lo que vas a pedir y cuánto cuesta.'}>
             {closed ? (
               myRow
                 ? <p className="text-sm">{orderText(myRow)}</p>
@@ -247,7 +250,7 @@ export default async function EventPage({ params, searchParams }: {
               </p>
             ) : (
               <div className="space-y-4">
-                <OrderEditor key={myRow?.id ?? 'new'} mode="me" eventId={event.id} ivaRate={ivaRate}
+                <OrderEditor key={myRow?.id ?? 'new'} mode="me" eventId={event.id} ivaRate={ivaRate} menu={menuOn}
                   initial={myRow ? { attending: myRow.attending, description: myRow.description, amount: Number(myRow.amount), extras_amount: Number(myRow.extras_amount) } : undefined}
                   submitLabel={myRow ? 'Actualizar mi pedido' : 'Guardar mi pedido'} />
                 {/* Sin «Quitar mi pedido»: todos están en el evento y pagan la parte del cumpleañero; para no pedir se elige «Esta vez no». */}
@@ -465,6 +468,24 @@ export default async function EventPage({ params, searchParams }: {
         <>
           <Card title="Evento">
             <EventSettingsForm eventId={event.id} name={event.name} eventDate={event.event_date} ivaRate={ivaRate} />
+            <div className="mt-4 pt-4 border-t space-y-2" style={{ borderColor: 'var(--border)' }}>
+              <p className="text-sm font-semibold">Menú del restaurante</p>
+              <p className="text-sm" style={{ color: 'var(--muted)' }}>
+                {menuOn
+                  ? `Todos eligen sus platos del menú de ${PALMERAS_NAME}. El precio arranca con el de la carta y cada quien lo puede corregir si en el local cobran distinto.`
+                  : `Activa el menú de ${PALMERAS_NAME} para que cada quien elija platos en vez de escribir el pedido y el monto. Sus precios ya incluyen el IVA, por eso al activarlo el IVA de este evento pasa a 0.`}
+              </p>
+              {menuOn && ivaRate > 0 && (
+                <p className="text-sm font-semibold" style={{ color: 'var(--danger)' }}>
+                  Ojo: el IVA del evento es {ivaRate} % y los precios de la carta ya lo incluyen. Ponlo en 0 arriba.
+                </p>
+              )}
+              <ActionButton endpoint={MANAGE} body={{ action: 'setMenu', eventId: event.id, menu: menuOn ? null : 'palmeras' }}
+                variant={menuOn ? 'ghost' : 'primary'}
+                confirmText={menuOn ? 'Sí, quitar el menú' : 'Sí, usar el menú'}>
+                {menuOn ? '🍽️ Quitar el menú' : `🍽️ Usar el menú de ${PALMERAS_NAME}`}
+              </ActionButton>
+            </div>
             <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
               <ActionButton endpoint={MANAGE} body={{ action: 'updateEvent', eventId: event.id, status: closed ? 'open' : 'closed' }}
                 variant={closed ? 'success' : 'ghost'}>
@@ -484,7 +505,7 @@ export default async function EventPage({ params, searchParams }: {
             ) : (
               <ul>
                 {summary.lines.map(l => (
-                  <ParticipantRow key={l.id} eventId={event.id} ivaRate={ivaRate} accounts={linkable} canExclude={staff.isAdmin}
+                  <ParticipantRow key={l.id} eventId={event.id} ivaRate={ivaRate} accounts={linkable} canExclude={staff.isAdmin} menu={menuOn}
                     row={{
                       hasAccount: !!l.user_id,
                       id: l.id, name: l.name, attending: l.attending, description: l.description,
@@ -503,7 +524,7 @@ export default async function EventPage({ params, searchParams }: {
                 : 'No aparecen en el resumen ni pagan nada. Solo un admin puede cambiarlo.'}>
               <ul>
                 {excludedRows.map(r => (
-                  <ParticipantRow key={r.id} eventId={event.id} ivaRate={ivaRate} accounts={linkable} canExclude={staff.isAdmin}
+                  <ParticipantRow key={r.id} eventId={event.id} ivaRate={ivaRate} accounts={linkable} canExclude={staff.isAdmin} menu={menuOn}
                     row={{
                       hasAccount: !!r.user_id,
                       id: r.id, name: r.name, attending: r.attending, description: r.description,
@@ -516,7 +537,7 @@ export default async function EventPage({ params, searchParams }: {
           )}
 
           <Card title="Agregar invitado" hint="Todas las cuentas de la app ya están en el evento. Aquí solo agregas a alguien que no tiene cuenta.">
-            <AddPerson eventId={event.id} ivaRate={ivaRate} people={missingPeople} />
+            <AddPerson eventId={event.id} ivaRate={ivaRate} people={missingPeople} menu={menuOn} />
           </Card>
         </>
       )}

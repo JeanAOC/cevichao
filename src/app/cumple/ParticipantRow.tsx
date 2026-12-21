@@ -62,8 +62,10 @@ function LinkAccount({ orderId, accounts }: { orderId: string; accounts: { id: s
 }
 
 /** Fila del organizador: editar el pedido, marcar cumpleañero, vincular una cuenta o quitar a la persona. */
-export default function ParticipantRow({ row, eventId, ivaRate, accounts = [], canExclude = false }: {
+export default function ParticipantRow({ row, eventId, ivaRate, accounts = [], canExclude = false, menu = false }: {
   row: RowData; eventId: string; ivaRate: number
+  /** El evento pide con el menú del restaurante. */
+  menu?: boolean
   /** Solo admins: ofrecer «No participo» al editar. */
   canExclude?: boolean
   /** Cuentas de la app (para vincular a un invitado sin cuenta). */
@@ -113,7 +115,7 @@ export default function ParticipantRow({ row, eventId, ivaRate, accounts = [], c
 
       {editing && (
         <div className="rounded-xl border p-4 mt-2" style={{ background: 'color-mix(in srgb, var(--primary) 5%, var(--card))', borderColor: 'var(--border)' }}>
-          <OrderEditor mode="manage" eventId={eventId} ivaRate={ivaRate} orderId={row.id} canExclude={canExclude}
+          <OrderEditor mode="manage" eventId={eventId} ivaRate={ivaRate} orderId={row.id} canExclude={canExclude} menu={menu}
             initial={{ attending: row.attending, description: row.description, amount: row.amount, extras_amount: row.extras_amount }}
             submitLabel="Guardar cambios" onDone={() => setEditing(false)} />
         </div>

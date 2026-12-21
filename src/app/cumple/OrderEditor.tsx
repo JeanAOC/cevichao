@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { EXCLUDED, parseAmount, round2 } from '@/lib/cumple'
 import { money } from '@/lib/menu'
+import { labelOfPlate, MAX_NOTE, menuOrder, PALMERAS_NAME, parseSelection, type Selection } from '@/lib/palmeras'
+import MenuPicker from './MenuPicker'
 
 interface Props {
   /** 'me': la persona edita su propio pedido. 'manage': el organizador edita o agrega el de alguien. */
@@ -21,6 +23,8 @@ interface Props {
   onDone?: () => void
   /** Solo admins, desde Organizar: permite la opción «No participo». */
   canExclude?: boolean
+  /** El evento pide con el menú del restaurante (Las Palmeras): se eligen platos en vez de escribir y poner montos. */
+  menu?: boolean
 }
 
 const inputCls = 'w-full px-4 py-3 min-h-12 rounded-xl text-base'
@@ -39,7 +43,7 @@ function MoneyInput({ label, value, onChange }: { label: string; value: string; 
   )
 }
 
-export default function OrderEditor({ mode, eventId, ivaRate, orderId, userId, name, initial, submitLabel, onDone, canExclude = false }: Props) {
+export default function OrderEditor({ mode, eventId, ivaRate, orderId, userId, name, initial, submitLabel, onDone, canExclude = false, menu = false }: Props) {
   const router = useRouter()
   const [choice, setChoice] = useState<'order' | 'decline' | 'exclude'>(
     !initial || initial.attending ? 'order' : initial.description === EXCLUDED ? 'exclude' : 'decline')
@@ -50,17 +54,28 @@ export default function OrderEditor({ mode, eventId, ivaRate, orderId, userId, n
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const a = parseAmount(amount)
-  const e = parseAmount(extras)
-  const valid = a !== null && e !== null
-  const base = valid ? round2(a + e) : 0
+  // Evento con menú del restaurante: se eligen platos y el precio sale de la carta
+  const [start] = useState(() => (menu && initial?.attending ? parseSelection(initial.description) : { selection: {} as Selection, note: '' }))
+  const [selection, setSelection] = useState<Selection>(start.selection)
+  const [note, setNote] = useState(start.note)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const picked = menu ? menuOrder(selection, note) : null
+  const pickedCount = Object.values(selection).filter(l => l.qty > 0).length
+
+  const a = picked ? picked.amount : parseAmount(amount)
+  const e = picked ? picked.extras : parseAmount(extras)
+  const valid = a !== null && e !== null && (!menu || !attending || pickedCount > 0)
+  const base = a !== null && e !== null ? round2(a + e) : 0
   const iva = round2(base * (ivaRate / 100))
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault()
     setSaving(true)
     setMessage(null)
-    const common = { eventId, attending, excluded: canExclude && choice === 'exclude', description, amount, extrasAmount: extras }
+    const common = {
+      eventId, attending, excluded: canExclude && choice === 'exclude',
+      ...(menu ? { selection, note } : { description, amount, extrasAmount: extras }),
+    }
     const res = mode === 'me'
       ? await fetch('/api/cumple/me', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -101,22 +116,65 @@ export default function OrderEditor({ mode, eventId, ivaRate, orderId, userId, n
 
       {attending ? (
         <>
-          <label className="block">
-            <span className="text-sm font-semibold block mb-1.5">¿Qué vas a pedir?</span>
-            <textarea value={description} onChange={ev => setDescription(ev.target.value)} rows={2} maxLength={200} required
-              placeholder="Ej. Encebollado de pescado + 1 porción de arroz"
-              className={`${inputCls} resize-none`} style={inputStyle} />
-          </label>
+          {menu ? (
+            <>
+              <div className="space-y-2">
+                <span className="text-sm font-semibold block">¿Qué vas a pedir? · Menú de {PALMERAS_NAME}</span>
+                {pickedCount > 0 && (
+                  <ul className="rounded-xl border px-4 py-2 text-sm divide-y" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+                    {Object.entries(selection).filter(([, l]) => l.qty > 0).map(([key, l]) => (
+                      <li key={key} className="flex justify-between gap-3 py-1.5" style={{ borderColor: 'var(--border)' }}>
+                        <span>{l.qty}× {labelOfPlate(key)}</span>
+                        <span className="shrink-0">{money(round2(l.qty * l.price))}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" onClick={() => setPickerOpen(true)}
+                  className="w-full min-h-12 rounded-xl font-bold border-2"
+                  style={{ borderColor: 'var(--primary)', color: 'var(--primary)', background: 'var(--card)' }}>
+                  {pickedCount > 0 ? '🍽️ Cambiar platos' : '🍽️ Elegir del menú'}
+                </button>
+              </div>
+              {pickerOpen && <MenuPicker selection={selection} onChange={setSelection} onClose={() => setPickerOpen(false)} />}
+              <label className="block">
+                <span className="text-sm font-semibold block mb-1.5">Nota (opcional)</span>
+                <input value={note} onChange={ev => setNote(ev.target.value)} maxLength={MAX_NOTE}
+                  placeholder="Ej. sin cebolla, poco ají" className={inputCls} style={inputStyle} />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="block">
+                <span className="text-sm font-semibold block mb-1.5">¿Qué vas a pedir?</span>
+                <textarea value={description} onChange={ev => setDescription(ev.target.value)} rows={2} maxLength={200} required
+                  placeholder="Ej. Encebollado de pescado + 1 porción de arroz"
+                  className={`${inputCls} resize-none`} style={inputStyle} />
+              </label>
 
-          <div className="grid grid-cols-2 gap-3">
-            <MoneyInput label="Valor" value={amount} onChange={setAmount} />
-            <MoneyInput label="Bebidas y extras" value={extras} onChange={setExtras} />
-          </div>
+              <div className="grid grid-cols-2 gap-3">
+                <MoneyInput label="Valor" value={amount} onChange={setAmount} />
+                <MoneyInput label="Bebidas y extras" value={extras} onChange={setExtras} />
+              </div>
+            </>
+          )}
 
           {/* Cuenta como ticket */}
           <div className="rounded-xl border-2 border-dashed px-4 py-3 text-sm space-y-1" style={{ background: 'var(--card)', borderColor: 'var(--field-bd)' }}>
-            <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Valor + extras</span><span>{money(base)}</span></div>
-            <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>IVA {ivaRate}%</span><span>{money(iva)}</span></div>
+            {menu && picked && (
+              <p className="pb-1" style={{ color: 'var(--muted)' }}>{picked.description || 'Todavía no elegiste nada'}</p>
+            )}
+            {menu ? (
+              <>
+                <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Comida</span><span>{money(a ?? 0)}</span></div>
+                <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Bebidas y extras</span><span>{money(e ?? 0)}</span></div>
+              </>
+            ) : (
+              <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>Valor + extras</span><span>{money(base)}</span></div>
+            )}
+            {(!menu || ivaRate > 0) && (
+              <div className="flex justify-between"><span style={{ color: 'var(--muted)' }}>IVA {ivaRate}%</span><span>{money(iva)}</span></div>
+            )}
             <div className="flex justify-between items-baseline font-extrabold border-t border-dashed pt-2 mt-1" style={{ borderColor: 'var(--field-bd)' }}>
               <span>Tu pedido</span><span className="font-display text-xl" style={{ color: 'var(--accent)' }}>{money(round2(base + iva))}</span>
             </div>

@@ -4,7 +4,8 @@ import { DECLINED, EXCLUDED, isExcluded, parseAmount } from '@/lib/cumple'
 import { sanitizeAccount } from '@/lib/payment'
 import { deleteClaims } from '@/lib/claims'
 import { debtInfo, logAudit, logDebtAudit } from '@/lib/audit'
-import { ensureEveryoneInEvent, loadSodas, saveSodas, sodaKey } from '@/lib/cumple-server'
+import { ensureEveryoneInEvent, loadEventMenu, loadSodas, saveEventMenu, saveSodas, sodaKey } from '@/lib/cumple-server'
+import { orderFromBody, PALMERAS_ID } from '@/lib/palmeras'
 import { getSavedAccount, mergeSavedAccount, nextPayerAccount, type SavedAccount } from '@/lib/saved-account'
 import { NextResponse } from 'next/server'
 
@@ -24,7 +25,7 @@ const validDate = (v: unknown): v is string => typeof v === 'string' && DATE.tes
 
 /**
  * Acciones del organizador sobre eventos de cumpleaños (solo organizadores y admins):
- *  createEvent, updateEvent, deleteEvent, saveOrder, deleteOrder, setBirthday,
+ *  createEvent, updateEvent, deleteEvent, setMenu, saveOrder, deleteOrder, setBirthday,
  *  setPayer, setPaid, markAllPaid, savePayment, linkAccount
  */
 export async function POST(req: Request) {
@@ -129,6 +130,20 @@ export async function POST(req: Request) {
       const { error } = await admin.from('events').delete().eq('id', body.eventId)
       if (error) return dbError(error)
       await admin.from('settings').delete().eq('key', sodaKey(body.eventId)) // sus gaseosas compartidas
+      await saveEventMenu(body.eventId, null) // y su menú del restaurante
+      return ok
+    }
+
+    // Pedir con el menú de un restaurante (hoy solo Las Palmeras). Sus precios ya incluyen IVA: al activarlo el IVA del evento pasa a 0.
+    case 'setMenu': {
+      if (!isUuid(body.eventId)) return err('Evento inválido')
+      if (body.menu !== PALMERAS_ID && body.menu !== null) return err('Menú inválido')
+      const saveError = await saveEventMenu(body.eventId, body.menu)
+      if (saveError) return err(saveError, 500)
+      if (body.menu) {
+        const { error } = await admin.from('events').update({ iva_rate: 0 }).eq('id', body.eventId)
+        if (error) return dbError(error)
+      }
       return ok
     }
 
@@ -168,10 +183,18 @@ export async function POST(req: Request) {
       if (!isUuid(body.eventId)) return err('Evento inválido')
       const attending = body.attending !== false
       if (!attending && body.excluded === true && !auth.staff.isAdmin) return err('Solo un admin puede dejar a alguien fuera del evento', 403)
-      const amount = attending ? parseAmount(body.amount) : 0
-      const extras = attending ? parseAmount(body.extrasAmount) : 0
+      let amount = attending ? parseAmount(body.amount) : 0
+      let extras = attending ? parseAmount(body.extrasAmount) : 0
+      let description = attending ? text(body.description, 200) : body.excluded === true ? EXCLUDED : DECLINED
+      // Evento con menú del restaurante: si viene con platos elegidos, el pedido y el precio salen del menú
+      if (attending && body.selection !== undefined && await loadEventMenu(body.eventId)) {
+        const order = orderFromBody(body.selection, body.note)
+        if ('error' in order) return err(order.error)
+        description = order.description
+        amount = order.amount
+        extras = order.extras
+      }
       if (amount === null || extras === null) return err('Los montos deben ser números (por ejemplo 5.17)')
-      const description = attending ? text(body.description, 200) : body.excluded === true ? EXCLUDED : DECLINED
       const fields = { attending, description, amount, extras_amount: extras }
 
       const nowExcluded = !attending && body.excluded === true

@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Soda } from '@/lib/cumple'
+import { PALMERAS_ID, type EventMenuId } from '@/lib/palmeras'
 
 /** Las gaseosas compartidas de un evento viven en `settings` (clave `cumple_soda:<eventId>`): no hace falta migración. */
 export const sodaKey = (eventId: string) => `cumple_soda:${eventId}`
@@ -15,6 +16,26 @@ export async function loadSodas(eventId: string): Promise<Soda[]> {
   } catch {
     return []
   }
+}
+
+/**
+ * Eventos que piden con la carta de un restaurante (hoy solo Las Palmeras): `settings` clave `cumple_menu:<eventId>`.
+ * Sin esa fila el evento funciona como siempre (texto libre + montos).
+ */
+export const menuKey = (eventId: string) => `cumple_menu:${eventId}`
+
+export async function loadEventMenu(eventId: string): Promise<EventMenuId | null> {
+  const { data } = await createAdminClient().from('settings').select('value').eq('key', menuKey(eventId)).maybeSingle()
+  return data?.value === PALMERAS_ID ? PALMERAS_ID : null
+}
+
+/** Devuelve un mensaje de error, o null si salió bien. `null` apaga el menú. */
+export async function saveEventMenu(eventId: string, menu: EventMenuId | null): Promise<string | null> {
+  const admin = createAdminClient()
+  const { error } = menu
+    ? await admin.from('settings').upsert({ key: menuKey(eventId), value: menu })
+    : await admin.from('settings').delete().eq('key', menuKey(eventId))
+  return error ? error.message : null
 }
 
 /** Devuelve un mensaje de error, o null si salió bien. */

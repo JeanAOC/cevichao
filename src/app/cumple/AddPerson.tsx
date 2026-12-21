@@ -12,10 +12,12 @@ interface Props {
   ivaRate: number
   /** Personas de la app que todavía no están en este evento */
   people: { id: string; name: string }[]
+  /** El evento pide con el menú del restaurante. */
+  menu?: boolean
 }
 
 /** El organizador agrega a alguien que no respondió, o a un invitado que no tiene cuenta. */
-export default function AddPerson({ eventId, ivaRate, people }: Props) {
+export default function AddPerson({ eventId, ivaRate, people, menu = false }: Props) {
   const [who, setWho] = useState('')
   const [guestName, setGuestName] = useState('')
 
@@ -39,7 +41,7 @@ export default function AddPerson({ eventId, ivaRate, people }: Props) {
       )}
 
       {who && (who !== GUEST || guestName.trim()) && (
-        <OrderEditor key={`${who}-${guestName}`} mode="manage" eventId={eventId} ivaRate={ivaRate}
+        <OrderEditor key={`${who}-${guestName}`} mode="manage" eventId={eventId} ivaRate={ivaRate} menu={menu}
           userId={who === GUEST ? undefined : who} name={who === GUEST ? guestName : undefined}
           submitLabel="Agregar al evento" onDone={() => { setWho(''); setGuestName('') }} />
       )}

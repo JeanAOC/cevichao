@@ -1,6 +1,8 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getStaff } from '@/lib/auth'
 import { DECLINED, isExcluded, parseAmount } from '@/lib/cumple'
+import { loadEventMenu } from '@/lib/cumple-server'
+import { orderFromBody } from '@/lib/palmeras'
 import { sanitizeAccount } from '@/lib/payment'
 import { mergeSavedAccount, type SavedAccount } from '@/lib/saved-account'
 import { NextResponse } from 'next/server'
@@ -77,10 +79,19 @@ export async function POST(req: Request) {
     // Solo un admin puede dejar a alguien fuera (desde Organizar); desde aquí no se puede deshacer
     if (mine && isExcluded(mine as { attending: boolean; description: string })) return err('El organizador te dejó fuera de este evento', 403)
     const attending = body.attending !== false
-    const amount = attending ? parseAmount(body.amount) : 0
-    const extras = attending ? parseAmount(body.extrasAmount) : 0
+    let amount = attending ? parseAmount(body.amount) : 0
+    let extras = attending ? parseAmount(body.extrasAmount) : 0
+    let description = !attending ? DECLINED : typeof body.description === 'string' ? body.description.trim().slice(0, 200) : ''
+
+    // Evento con menú del restaurante: el pedido sale de los platos elegidos (el servidor valida platos, cantidades y precios y arma el total)
+    if (attending && await loadEventMenu(event.id)) {
+      const order = orderFromBody(body.selection, body.note)
+      if ('error' in order) return err(order.error)
+      description = order.description
+      amount = order.amount
+      extras = order.extras
+    }
     if (amount === null || extras === null) return err('Los montos deben ser números (por ejemplo 5.17)')
-    const description = !attending ? DECLINED : typeof body.description === 'string' ? body.description.trim().slice(0, 200) : ''
     if (attending && !description) return err('Escribe qué vas a pedir')
 
     const fields = { attending, description, amount, extras_amount: extras }
