@@ -104,9 +104,10 @@ export async function loadDebts(): Promise<Debt[]> {
     }
   } catch { /* sin Cevichocho */ }
 
-  // ── Cumpleaños: eventos ya llegados (los últimos 30) ──
+  // ── Cumpleaños: eventos ya llegados o ya cerrados (los últimos 30). Un evento cerrado ya tiene la cuenta definida
+  // aunque su fecha sea futura (se cierra antes de la comida), así que ya se puede avisar el pago. ──
   try {
-    const { data: events } = await admin.from('events').select('*').lte('event_date', today)
+    const { data: events } = await admin.from('events').select('*').or(`event_date.lte.${today},status.eq.closed`)
       .order('event_date', { ascending: false }).limit(30)
     for (const ev of (events ?? []) as EventRow[]) {
       const { data: rowsData } = await admin.from('event_orders').select('*').eq('event_id', ev.id).order('created_at', { ascending: true })

@@ -126,7 +126,8 @@ Lógica en `src/lib/cumple.ts` (`computeSummary`). Verificada contra la hoja "Cu
 - Ya está en la rama remota: Pagos, cantidades en bebidas/extras, menú como página principal, validación en servidor. **Sin commit todavía** (último trabajo local): menú editable en BD + `/admin` con pestañas, módulo de Cumpleaños completo, pantalla `/inicio`, `AppLogo`, y el plugin `awesome-claude-skills`.
 - **Nada de lo reciente se probó contra la base de datos real** (solo `tsc` y pruebas de la lógica con números del Excel). Pendiente verificar en el navegador: crear evento, agregar personas, marcar cumpleañero, exportar Excel, editar precios del menú.
 - Pendientes que el usuario aún debe hacer: correr las migraciones 3 y 4 (y 1 y 2 si no las corrió), dar los permisos con `update profiles set can_collect/can_organize = true where display_name = '…'`, y poner una `SUPABASE_SERVICE_ROLE_KEY` válida (la que pegó antes daba 401).
-- Ideas mencionadas pero no hechas: favicon con el logo, hacer editables maní/guacamole/salsas, pagos parciales en cumpleaños, unificar las pestañas de `/pagos` con `TabNav`, revisar los precios del cartel físico del local (combos con cola, nombres de bases) contra la app.
+- Ícono de pestaña: `src/app/icon.svg` (tazón + velita simplificado sobre fondo arena), `icon.png`, `apple-icon.png` y `favicon.ico` salen de ese SVG; si se cambia el diseño hay que regenerarlos. Next los detecta por convención de nombres (el servidor de desarrollo necesita reiniciarse la primera vez).
+- Ideas mencionadas pero no hechas: hacer editables maní/guacamole/salsas, pagos parciales en cumpleaños, unificar las pestañas de `/pagos` con `TabNav`, revisar los precios del cartel físico del local (combos con cola, nombres de bases) contra la app.
 
 ## Cómo trabajar con el usuario
 - Responder en español, claro y corto; explicar qué falta correr o probar. Decir con honestidad lo que **no** se probó.

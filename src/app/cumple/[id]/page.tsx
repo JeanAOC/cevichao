@@ -6,6 +6,8 @@ import { computeSummary, isExcluded, orderText, round2, sodaShares, type EventOr
 import { parseAccount } from '@/lib/payment'
 import { ensureEveryoneInEvent, loadEventMenu, loadSodas } from '@/lib/cumple-server'
 import { PALMERAS_NAME } from '@/lib/palmeras'
+import { loadClaims } from '@/lib/claims'
+import ClaimButton from '@/app/morosos/ClaimButton'
 import SodaEditor from '../SodaEditor'
 import { money } from '@/lib/menu'
 import type { NavItem } from '@/components/Navbar'
@@ -197,6 +199,14 @@ export default async function EventPage({ params, searchParams }: {
     </Card>
   ) : null
 
+  // «Ya pagué»: comprobante (transferencia) o aviso de efectivo; un admin lo revisa. Sirve con el evento abierto o cerrado.
+  const myClaim = me ? (await loadClaims()).find(c => c.debt_id === `e:${me.id}` && c.user_id === staff.userId) : undefined
+  const claimCard = me && !me.is_birthday && !me.isPayer && !me.paidNow && me.balance > 0 ? (
+    <Card title="¿Ya pagaste?" hint="Avisa para que lo confirmen: sube el comprobante de la transferencia o di que pagaste en efectivo.">
+      <ClaimButton debtId={`e:${me.id}`} claim={myClaim ? { status: myClaim.status, method: myClaim.method, note: myClaim.note } : undefined} />
+    </Card>
+  ) : null
+
   // Mensaje cuando no hay nada que mostrar en la pestaña «Cómo pagar»
   let noPayMessage = ''
   if (!me) noPayMessage = 'Todavía no hiciste tu pedido. Hazlo en «Mi pedido» y aquí verás cómo pagar.'
@@ -260,6 +270,7 @@ export default async function EventPage({ params, searchParams }: {
 
           {!splitPay && owesCard}
           {!splitPay && howToPayCard}
+          {!splitPay && claimCard}
         </>
       )}
 
@@ -274,11 +285,14 @@ export default async function EventPage({ params, searchParams }: {
 
       {/* ───────── Cómo pagar (participantes) ───────── */}
       {splitPay && tab === 'pagar' && (
-        howToPayCard ?? (
-          <Card title="Cómo pagar">
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>{noPayMessage}</p>
-          </Card>
-        )
+        <>
+          {howToPayCard ?? (
+            <Card title="Cómo pagar">
+              <p className="text-sm" style={{ color: 'var(--muted)' }}>{noPayMessage}</p>
+            </Card>
+          )}
+          {claimCard}
+        </>
       )}
 
       {/* ───────── Mi cuenta (quien pagó la cuenta; el organizador usa la pestaña Cuenta) ───────── */}

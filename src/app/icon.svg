@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2fb8a4"/>
+      <stop offset="1" stop-color="#0e5c52"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde047"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <!-- Fondo arena -->
+  <rect width="64" height="64" rx="14" fill="#fff1d9"/>
+  <!-- Velita -->
+  <rect x="29" y="14" width="6" height="16" rx="2" fill="#f472b6"/>
+  <path d="M29 20 L35 18 M29 25 L35 23" stroke="#fff1d9" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M32 3.5 C36.5 9 37.5 12 32 16 C26.5 12 27.5 9 32 3.5 Z" fill="url(#flame)"/>
+  <!-- Ceviche -->
+  <ellipse cx="32" cy="35" rx="20" ry="7" fill="#fdba74"/>
+  <circle cx="21.5" cy="32" r="5" fill="#fb923c"/>
+  <circle cx="31" cy="29.5" r="4.5" fill="#fdba74"/>
+  <circle cx="42" cy="32" r="5" fill="#fb923c"/>
+  <circle cx="35" cy="34" r="3.2" fill="#4ade80"/>
+  <!-- Tazón -->
+  <path d="M8 37 H56 C56 51 46.500 58 32 58 C17.500 58 8 51 8 37 Z" fill="url(#bowl)"/>
+  <ellipse cx="32" cy="37" rx="24" ry="4.500" fill="#8fdccf"/>
+  <path d="M15 43 C17 49 22 52.500 28 54" stroke="#fff" stroke-opacity="0.35" stroke-width="2.500" stroke-linecap="round" fill="none"/>
+</svg>
