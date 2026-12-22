@@ -45,7 +45,7 @@ export default function EmailSignIn() {
         className="min-h-11 text-sm font-bold underline"
         style={{ color: 'var(--primary)' }}
       >
-        ¿No eres de la empresa? Entra con tu correo
+        O ingresa con tu correo
       </button>
 
       {open && (
