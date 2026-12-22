@@ -24,7 +24,10 @@ export async function proxy(request: NextRequest) {
 
   const isPage = !pathname.startsWith('/api/')
 
-  if (isPage && !user && !pathname.startsWith('/login')) {
+  // /auth/callback es la vuelta desde Microsoft: llega todavía sin sesión
+  const isPublic = pathname.startsWith('/login') || pathname.startsWith('/auth/')
+
+  if (isPage && !user && !isPublic) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
   if (isPage && user && pathname === '/login') {
