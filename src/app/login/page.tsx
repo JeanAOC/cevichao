@@ -1,7 +1,6 @@
 import AppLogo from '@/components/AppLogo'
 import Fireworks from '@/components/Fireworks'
 import { newYearNumber } from '@/lib/newyear'
-import CevicheBackdrop from './CevicheBackdrop'
 import EmailSignIn from './EmailSignIn'
 import MicrosoftSignIn from './MicrosoftSignIn'
 
@@ -25,7 +24,6 @@ export default async function LoginPage({ searchParams }: {
     <div className="ny-night relative overflow-hidden min-h-dvh flex flex-col">
       {/* Solo en Año Nuevo: fuegos artificiales detrás del login */}
       <Fireworks />
-      <CevicheBackdrop />
       {/* Toldo a todo el ancho: la entrada al «puesto» */}
       <div className="relative z-10 h-5 shrink-0" style={{ background: 'var(--accent)' }}>
         <div className="awning absolute left-0 right-0 top-full" aria-hidden />

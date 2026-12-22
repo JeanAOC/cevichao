@@ -418,17 +418,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
   75% { transform: scale(0.96, 1.05) rotate(-1deg); }
 }
 
-/* Login: los ingredientes caen una sola vez y quedan quietos (app/login/CevicheBackdrop.tsx) */
-.ingredient { transform: rotate(var(--turn)); }
-.ingredient svg { display: block; width: 100%; height: auto; }
-:root[data-newyear] .ceviche-backdrop { display: none; } /* en Año Nuevo mandan los fuegos */
-@media (prefers-reduced-motion: no-preference) {
-  .ingredient { animation: ingredient-drop 0.7s cubic-bezier(0.25, 1.35, 0.45, 1) both; }
-}
-@keyframes ingredient-drop {
-  from { opacity: 0; transform: translateY(-48px) rotate(calc(var(--turn) - 40deg)); }
-}
-
 /* Chips semánticos: mismo aspecto en claro y oscuro, solo cambian los tokens */
 .chip {
   display: inline-flex;
