@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 
 interface Props {
   current: string | null
-  people: { userId: string; name: string }[]
+  /** `note`: aclaración entre paréntesis (por ejemplo «aún no pidió») */
+  people: { userId: string; name: string; note?: string }[]
 }
 
 export default function PayerSelect({ current, people }: Props) {
@@ -39,7 +40,7 @@ export default function PayerSelect({ current, people }: Props) {
         className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-60"
         style={{ background: 'var(--bg)', border: '1.5px solid var(--border)', color: 'var(--text)' }}>
         <option value="">Nadie todavía</option>
-        {people.map(p => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+        {people.map(p => <option key={p.userId} value={p.userId}>{p.name}{p.note ? ` (${p.note})` : ''}</option>)}
       </select>
       {error && <p className="text-sm mt-2" style={{ color: 'var(--danger)' }}>{error}</p>}
     </div>

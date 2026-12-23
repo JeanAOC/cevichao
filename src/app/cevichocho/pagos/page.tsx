@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getStaff } from '@/lib/auth'
-import { isPayerToday } from '@/lib/payer'
+import { isPayerToday, payerCandidates } from '@/lib/payer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
@@ -77,7 +77,9 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
   // El pagador solo se guarda para el día de hoy; en días anteriores se marca pedido por pedido
   const [payerDate, payerId] = (s[CHOCHO_KEYS.payer] ?? '').split('|')
   const payerUserId = payerDate === date && payerId ? payerId : null
-  const payerName = orders.find(o => o.user_id === payerUserId)?.profile?.display_name
+  // Todas las cuentas se pueden elegir como pagador (aunque aún no hayan pedido), por eso el nombre sale de esa lista
+  const candidates = await payerCandidates(orders.map(o => o.user_id))
+  const payerName = candidates.find(c => c.userId === payerUserId)?.name
 
   const isPaid = (o: ChochoOrder) => o.paid || o.user_id === payerUserId
   const totalHoy = orders.reduce((n, o) => n + Number(o.total), 0)
@@ -193,8 +195,8 @@ export default async function ChochoPagosPage({ searchParams }: { searchParams: 
       {tab === 'pagador' && (
         <Card title="¿Quién pagó en el local?"
           hint="Su pedido queda como pagado y no se le cobra a sí mismo. Los demás le pagan a esta persona.">
-          <ChochoPayerSelect current={payerUserId}
-            people={orders.map(o => ({ userId: o.user_id, name: o.profile?.display_name ?? 'Usuario' }))} />
+          {/* Todas las cuentas: quien va a pagar al local puede elegirse antes de poner su pedido */}
+          <ChochoPayerSelect current={payerUserId} people={candidates} />
           {payerName && (
             <p className="text-sm mt-3" style={{ color: 'var(--muted)' }}>
               Hoy le pagan a <span className="font-bold" style={{ color: 'var(--text)' }}>{payerName}</span>.

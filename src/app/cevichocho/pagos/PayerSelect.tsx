@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 
 interface Props {
   current: string | null
-  people: { userId: string; name: string }[]
+  /** `note`: aclaración entre paréntesis (por ejemplo «aún no pidió») */
+  people: { userId: string; name: string; note?: string }[]
 }
 
 /** Elige quién pagó en el local hoy (Cevichocho). Su pedido cuenta como pagado. */
@@ -36,7 +37,7 @@ export default function ChochoPayerSelect({ current, people }: Props) {
       <select value={current ?? ''} disabled={loading} onChange={e => change(e.target.value)} aria-label="¿Quién pagó en el local?"
         className="w-full px-4 min-h-12 rounded-xl text-base font-semibold disabled:opacity-60">
         <option value="">Nadie todavía</option>
-        {people.map(p => <option key={p.userId} value={p.userId}>{p.name}</option>)}
+        {people.map(p => <option key={p.userId} value={p.userId}>{p.name}{p.note ? ` (${p.note})` : ''}</option>)}
       </select>
       {error && <p className="text-sm mt-2" style={{ color: 'var(--danger)' }}>{error}</p>}
     </div>

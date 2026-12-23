@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getStaff } from '@/lib/auth'
-import { isPayerToday } from '@/lib/payer'
+import { isPayerToday, payerCandidates } from '@/lib/payer'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { dayLabel, pickDate, todayDate } from '@/lib/date'
 import DayPicker from '@/components/DayPicker'
@@ -91,7 +91,9 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const falta = totalHoy - pagado
   const pendientes = real.filter(o => !isPaid(o))
   const rows = [...real].sort((a, b) => Number(isPaid(a)) - Number(isPaid(b))) // pendientes primero
-  const payerName = real.find(o => o.user_id === payerUserId)?.profile?.display_name
+  // Todas las cuentas se pueden elegir como pagador (aunque aún no hayan pedido), por eso el nombre sale de esa lista
+  const candidates = await payerCandidates(real.map(o => o.user_id))
+  const payerName = candidates.find(c => c.userId === payerUserId)?.name
 
   const dateLabel = dayLabel(date)
 
@@ -218,8 +220,8 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
       {tab === 'pagador' && (
         <Card title="¿Quién pagó en el local?"
           hint="Su pedido queda como pagado y no se le cobra a sí mismo. Los demás le pagan a esta persona.">
-          <PayerSelect current={payerUserId}
-            people={real.map(o => ({ userId: o.user_id, name: o.profile?.display_name ?? 'Usuario' }))} />
+          {/* Todas las cuentas: quien va a pagar al local puede elegirse antes de poner su pedido */}
+          <PayerSelect current={payerUserId} people={candidates} />
           {payerName && (
             <p className="text-sm mt-3" style={{ color: 'var(--muted)' }}>
               Hoy le pagan a <span className="font-bold" style={{ color: 'var(--text)' }}>{payerName}</span>.

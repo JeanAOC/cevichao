@@ -17,6 +17,19 @@ export async function payerTodayId(mod: PayerModule): Promise<string | null> {
   return date === todayDate() && id ? id : null
 }
 
+/**
+ * Personas que se pueden elegir como pagador: TODAS las cuentas, no solo quienes ya pidieron.
+ * Quien va al local a pagar puede elegirse antes de poner su pedido (al guardarlo queda como pagado solo).
+ * `ordered` = ids de quienes ya pidieron hoy; a los demás se les pone la nota «aún no pidió».
+ */
+export async function payerCandidates(ordered: Iterable<string>): Promise<{ userId: string; name: string; note?: string }[]> {
+  const has = new Set(ordered)
+  const { data } = await createAdminClient().from('profiles').select('id, display_name')
+  return (data ?? [])
+    .map(p => ({ userId: p.id as string, name: (p.display_name as string) || 'Usuario', note: has.has(p.id) ? undefined : 'aún no pidió' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+}
+
 /** ¿Este usuario es hoy el pagador de ese módulo? */
 export async function isPayerToday(mod: PayerModule, userId: string): Promise<boolean> {
   return (await payerTodayId(mod)) === userId
