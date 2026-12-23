@@ -9,6 +9,7 @@ import { loadClaims, signedProofUrls } from '@/lib/claims'
 import ReviewControls from '@/app/morosos/ReviewControls'
 import ActionButton from '@/components/ActionButton'
 import type { Order } from '@/types'
+import { orderName } from '@/lib/orders'
 import LockButton from '@/app/admin/LockButton'
 import MarkPaidButton from '@/app/admin/MarkPaidButton'
 import MarkAllButton from './MarkAllButton'
@@ -85,14 +86,14 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
   const payerUserId = payerDate === date && payerId ? payerId : null
 
   const real = (orders ?? []).filter(o => o.protein !== 'no_por_hoy')
-  const isPaid = (o: Order) => o.paid || o.user_id === payerUserId
+  const isPaid = (o: Order) => o.paid || (!!o.user_id && o.user_id === payerUserId)
   const totalHoy = real.reduce((n, o) => n + Number(o.total), 0)
   const pagado = real.filter(isPaid).reduce((n, o) => n + Number(o.total), 0)
   const falta = totalHoy - pagado
   const pendientes = real.filter(o => !isPaid(o))
   const rows = [...real].sort((a, b) => Number(isPaid(a)) - Number(isPaid(b))) // pendientes primero
   // Todas las cuentas se pueden elegir como pagador (aunque aún no hayan pedido), por eso el nombre sale de esa lista
-  const candidates = await payerCandidates(real.map(o => o.user_id))
+  const candidates = await payerCandidates(real.map(o => o.user_id).filter((id): id is string => !!id))
   const payerName = candidates.find(c => c.userId === payerUserId)?.name
 
   const dateLabel = dayLabel(date)
@@ -179,8 +180,8 @@ export default async function PagosPage({ searchParams }: { searchParams: Promis
             ) : (
               <ul>
                 {rows.map(o => {
-                  const isPayer = o.user_id === payerUserId
-                  const name = o.profile?.display_name ?? 'Usuario'
+                  const isPayer = !!o.user_id && o.user_id === payerUserId
+                  const name = orderName(o)
                   return (
                     <li key={o.id} className="flex items-center gap-3 py-3 border-t first:border-t-0" style={{ borderColor: 'var(--border)' }}>
                       <div className="w-10 h-10 rounded-full flex items-center justify-center font-black shrink-0"

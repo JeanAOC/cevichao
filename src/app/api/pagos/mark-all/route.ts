@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     .eq('order_date', day)
     .neq('protein', 'no_por_hoy')
     .eq('paid', false)
-    .select('id, total, user_id')
+    .select('id, total, user_id, guest_name')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   await deleteClaims((done ?? []).map(o => `c:${o.id}`)) // ya pagados: se borran sus comprobantes
   if ((done ?? []).length > 0) {
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       detail: `${done!.length} pedido${done!.length !== 1 ? 's' : ''} del ${shortDay(day)} · ${money(total)}`,
       meta: {
         date: day,
-        people: done!.map(o => ({ name: names.get(o.user_id) ?? 'Usuario', amount: Number(o.total) })),
+        people: done!.map(o => ({ name: (o.user_id ? names.get(o.user_id) : null) ?? o.guest_name ?? 'Usuario', amount: Number(o.total) })),
       },
     })
   }

@@ -10,7 +10,9 @@ export interface Profile {
 
 export interface Order {
   id: string
-  user_id: string
+  /** null = invitado sin cuenta (lo puso un admin; su nombre está en guest_name) */
+  user_id: string | null
+  guest_name?: string | null
   order_date: string
   protein: Protein
   base: Base

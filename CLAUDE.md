@@ -65,6 +65,7 @@ Pendiente/no registrado: editar pedidos ajenos (`/api/admin/update-order`) y cam
 - `profiles.is_admin` — administra menú/precios y pedidos.
 - `profiles.can_collect` — entra a **Pagos** de Cevichao (marcar pagados, cerrar pedidos, datos de cobro).
 - `profiles.can_organize` — crea y maneja **eventos de cumpleaños**.
+- **Admin añade pedidos ajenos** (`/admin` → Pedidos → «Añadir el pedido de alguien», `/admin/nuevo`, `/api/admin/create-order`): a una cuenta que aún no pidió hoy, o a un **invitado sin cuenta** (`orders.user_id` null + `orders.guest_name`, migración `2026-12-23-invitados-cevichao.sql`, se corre a mano). Mostrar siempre el nombre con `orderName(o)` (`src/lib/orders.ts`) y no comparar `user_id === pagador` sin comprobar que no sea null. Los invitados no salen en Rewind ni pueden usar «Ya pagué» (no tienen cuenta); en Morosos salen por nombre.
 - Las rutas API usan `requireCollector()` / `requireOrganizer()` / `getStaff()`. Las escrituras sensibles usan `createAdminClient()` (service role) **después** de validar permisos.
 
 ## Base de datos (Supabase) — migraciones en `migrations/`

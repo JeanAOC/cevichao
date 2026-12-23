@@ -4,7 +4,7 @@ import { extrasOf, bebidasOf, bebidasLabel } from '@/lib/pricing'
 import { itemsOf, labelOf, labelMap, type MenuData } from '@/lib/menu'
 import { loadMenu } from '@/lib/menu-server'
 import { todayDate } from '@/lib/date'
-import { filterOrders, availableFilters, type OrderFilters } from '@/lib/orders'
+import { filterOrders, availableFilters, orderName, type OrderFilters } from '@/lib/orders'
 import FilterBar from '@/components/FilterBar'
 
 export const revalidate = 0
@@ -190,7 +190,7 @@ export default async function TablaPage({ searchParams }: { searchParams: Promis
                       style={{ background: 'var(--card)', borderColor: isMe ? 'var(--primary)' : 'var(--border)', borderWidth: isMe ? 2 : 1 }}>
                       <div className="flex items-center justify-between">
                         <span className="font-bold flex items-center gap-1.5">
-                          {o.profile?.display_name ?? 'Usuario'}
+                          {orderName(o)}
                           {isMe && <span className="chip chip-info chip-sm">Tú</span>}
                         </span>
                         <span className={`chip ${noFood ? 'chip-neutral' : o.paid ? 'chip-ok' : 'chip-warn'}`}>
@@ -247,7 +247,7 @@ export default async function TablaPage({ searchParams }: { searchParams: Promis
                               background: isMe ? 'color-mix(in srgb, var(--primary) 6%, transparent)' : undefined,
                             }}>
                             <td className="px-4 py-3 font-semibold whitespace-nowrap">
-                              {o.profile?.display_name ?? 'Usuario'}
+                              {orderName(o)}
                               {isMe && <span className="ml-1.5 chip chip-info chip-sm">Tú</span>}
                               {o.comentarios && !noFood && (
                                 <p className="text-[11px] italic font-normal max-w-[140px] truncate" style={{ color: 'var(--muted)' }} title={o.comentarios}>

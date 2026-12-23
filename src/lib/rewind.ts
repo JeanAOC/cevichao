@@ -94,6 +94,7 @@ export async function buildRewind(userId: string, displayName: string, year: num
     loadChochoMenu(),
     fetchAll<CeviOrder>((a, b) => db.from('orders')
       .select('user_id, order_date, protein, base, total, paid, paid_at, created_at, sauce_aji')
+      .not('user_id', 'is', null) // los invitados sin cuenta no cuentan en el Rewind
       .gte('order_date', from).lte('order_date', to).order('created_at').order('id').range(a, b)),
     fetchAll<ChochoRow>((a, b) => db.from('chocho_orders')
       .select('user_id, order_date, items, total, paid, paid_at, created_at')

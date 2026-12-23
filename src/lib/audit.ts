@@ -121,14 +121,14 @@ export async function debtInfo(debtId: string): Promise<DebtInfo | null> {
     const claim = cl && cl.status === 'pending' ? (cl.method as 'transfer' | 'cash') : null
 
     if (prefix === 'c:') {
-      const { data: o } = await admin.from('orders').select('user_id, total, order_date, protein, base').eq('id', id).maybeSingle()
+      const { data: o } = await admin.from('orders').select('user_id, guest_name, total, order_date, protein, base').eq('id', id).maybeSingle()
       if (!o) return null
       const menu = await loadMenu()
       const amount = Number(o.total)
       const { data: ps } = await admin.from('settings').select('key, value').in('key', ['payer', `payer_day:${o.order_date}`])
       const payerId = payerOnDay(ps, 'payer', `payer_day:${o.order_date}`, o.order_date)
       return {
-        userId: o.user_id, name: (await nameOfUser(o.user_id)) ?? 'Usuario', module: 'cevichao', amount, claim,
+        userId: o.user_id, name: (await nameOfUser(o.user_id)) ?? o.guest_name ?? 'Usuario', module: 'cevichao', amount, claim,
         order: [labelOf(menu, 'protein', o.protein), o.base ? labelOf(menu, 'base', o.base) : ''].filter(Boolean).join(' · '),
         date: o.order_date, payer: await nameOfUser(payerId),
         label: `Cevichao · ${shortDay(o.order_date)} · ${money(amount)}`,

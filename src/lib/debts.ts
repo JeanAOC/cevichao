@@ -65,15 +65,16 @@ export async function loadDebts(): Promise<Debt[]> {
   // ── Cevichao ──
   const [menu, { data: orders }] = await Promise.all([
     loadMenu(),
-    admin.from('orders').select('id, user_id, order_date, protein, base, total, paid')
+    admin.from('orders').select('id, user_id, guest_name, order_date, protein, base, total, paid')
       .eq('paid', false).neq('protein', 'no_por_hoy').lte('order_date', today)
       .order('order_date', { ascending: true }).limit(1000),
   ])
   for (const o of orders ?? []) {
     const payTo = cevPayer.get(o.order_date) ?? null
-    if (payTo === o.user_id) continue // pagó en el local
+    if (o.user_id && payTo === o.user_id) continue // pagó en el local
     debts.push({
-      id: `c:${o.id}`, module: 'cevichao', userId: o.user_id, name: nameOf.get(o.user_id) ?? 'Usuario',
+      id: `c:${o.id}`, module: 'cevichao', userId: o.user_id,
+      name: (o.user_id ? nameOf.get(o.user_id) : null) ?? o.guest_name ?? 'Usuario',
       date: o.order_date, amount: Number(o.total),
       detail: [labelOf(menu, 'protein', o.protein), o.base ? labelOf(menu, 'base', o.base) : ''].filter(Boolean).join(' · '),
       where: 'Cevichao', payToId: payTo, payToName: payTo ? nameOf.get(payTo) ?? null : null,

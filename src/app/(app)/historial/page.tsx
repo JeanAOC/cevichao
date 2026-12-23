@@ -4,6 +4,7 @@ import type { Order } from '@/types'
 import { extrasOf, bebidasLabel } from '@/lib/pricing'
 import { labelOf } from '@/lib/menu'
 import { loadMenu } from '@/lib/menu-server'
+import { orderName } from '@/lib/orders'
 
 export const revalidate = 60
 
@@ -86,7 +87,7 @@ export default async function HistorialPage({ searchParams }: PageProps) {
                   <div key={o.id} className="rounded-2xl border p-4 shadow-card"
                     style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold">{o.profile?.display_name ?? 'Usuario'}</span>
+                      <span className="font-bold">{orderName(o)}</span>
                       <div className="flex items-center gap-2">
                         {!noFood && (
                           <span className="font-extrabold font-display" style={{ color: 'var(--accent)' }}>${Number(o.total).toFixed(2)}</span>

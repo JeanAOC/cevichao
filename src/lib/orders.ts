@@ -8,6 +8,16 @@ import type { Order } from '@/types'
 
 export type OrderFilters = Record<string, string | undefined>
 
+/** Nombre de quien pidió: su cuenta, o el nombre del invitado sin cuenta. */
+export function orderName(o: Pick<Order, 'profile' | 'guest_name'>): string {
+  return o.profile?.display_name ?? o.guest_name ?? 'Usuario'
+}
+
+/** Nombre de invitado limpio: sin espacios de más y de hasta 40 letras; '' si no sirve. */
+export function cleanGuestName(raw: unknown): string {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 40) : ''
+}
+
 /**
  * Aplica los filtros de la URL (protein, base, mani, guac, bebida).
  * Con filtros activos, los "no pide hoy" se ocultan salvo que keepNoFood sea true.

@@ -10,6 +10,8 @@ import type { Order } from '@/types'
 import TabNav from '@/components/TabNav'
 import DeleteOrderButton from './DeleteOrderButton'
 import MenuEditor from './MenuEditor'
+import AddOrderPicker from './AddOrderPicker'
+import { orderName } from '@/lib/orders'
 
 export const revalidate = 0
 
@@ -36,6 +38,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const all = orders ?? []
   const real = all.filter(o => o.protein !== 'no_por_hoy')
 
+  // Cuentas que todavía no tienen ningún pedido hoy (para añadirles el suyo)
+  let pending: { id: string; name: string }[] = []
+  if (tab === 'pedidos') {
+    const ordered = new Set(all.map(o => o.user_id).filter((id): id is string => !!id))
+    const { data: profiles } = await admin.from('profiles').select('id, display_name')
+    pending = (profiles ?? [])
+      .filter(p => !ordered.has(p.id))
+      .map(p => ({ id: p.id as string, name: (p.display_name as string) || 'Usuario' }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  }
+
   const rawLabel = new Date(today + 'T12:00:00').toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })
   const dateLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1)
 
@@ -52,6 +65,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {/* Pedidos */}
       {tab === 'pedidos' && (
         <section className="space-y-3">
+          <AddOrderPicker people={pending} />
           <p className="text-xs font-bold tracking-wide px-1" style={{ color: 'var(--muted)' }}>
             {dateLabel.toUpperCase()} — {real.length} {real.length === 1 ? 'PERSONA' : 'PERSONAS'}
           </p>
@@ -62,7 +76,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           ) : (
             all.map(o => {
               const noFood = o.protein === 'no_por_hoy'
-              const name = o.profile?.display_name ?? 'Usuario'
+              const name = orderName(o)
               const extras = extrasOf(o).map(([k, n]) => `${n > 1 ? `${n} × ` : ''}${labelOf(menu, 'extra', k)}`)
               const bebidas = bebidasLabel(menu, o)
               return (

@@ -84,6 +84,10 @@ interface Props {
   existing: Order | null
   menu: MenuData
   adminEdit?: boolean
+  /** Admin creando el pedido de hoy de otra persona (sin `existing`). */
+  forUserId?: string
+  /** Admin creando el pedido de hoy de un invitado sin cuenta. */
+  forGuestName?: string
 }
 
 /** Cada nivel de salsa tiene su color (de menos a más picante), con tokens del tema. */
@@ -94,7 +98,7 @@ const SAUCE_ACTIVE: Record<SauceAmount, React.CSSProperties> = {
   mucho: { background: 'var(--danger)', color: 'var(--danger-fg)', borderColor: 'var(--danger)' },
 }
 
-export default function OrderForm({ existing, menu, adminEdit }: Props) {
+export default function OrderForm({ existing, menu, adminEdit, forUserId, forGuestName }: Props) {
   const router = useRouter()
 
   // Los usuarios solo ven items activos del menú; el admin además conserva los ocultos que ya tenga el pedido
@@ -184,10 +188,12 @@ export default function OrderForm({ existing, menu, adminEdit }: Props) {
 
     // El servidor valida y recalcula el total; user_id y fecha no se envían
     const useAdmin = adminEdit && existing
-    const res = await fetch(useAdmin ? '/api/admin/update-order' : '/api/orders/save', {
+    const creating = adminEdit && !existing && (forUserId || forGuestName)
+    const res = await fetch(useAdmin ? '/api/admin/update-order' : creating ? '/api/admin/create-order' : '/api/orders/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(useAdmin ? { orderId: existing.id, payload } : payload),
+      body: JSON.stringify(useAdmin ? { orderId: existing.id, payload }
+        : creating ? { userId: forUserId, guestName: forGuestName, payload } : payload),
     })
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
